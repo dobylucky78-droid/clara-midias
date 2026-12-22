@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+# instalador: o programa publicado e os instaladores gerados não vão para o repositório
+instalador/saida/
+instalador/*.exe
