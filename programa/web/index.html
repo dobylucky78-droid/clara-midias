@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Clara Mídias</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- tela de abertura, como nos outros programas da série -->
+<div id="splash" class="splash">
+  <div class="splash-cartao">
+    <div class="splash-curva"></div>
+    <div class="splash-marca">
+      <img src="icone.svg" alt="">
+      <div class="splash-nome"><b>Clara</b> <span class="splash-midias">Mídias</span></div>
+      <div class="splash-sub">As redes sociais da paróquia</div>
+      <div class="splash-serie">da série MiguelAngelus</div>
+    </div>
+    <div class="splash-info">
+      <div class="splash-gratis"><b>Gratuito · programa livre</b></div>
+      <div id="splashVersao">&nbsp;</div>
+      <div>© 2026</div>
+      <div><b>PASCOM</b></div>
+      <div><b>São José Operário Ilha</b></div>
+    </div>
+    <div class="splash-status"><span class="pontos"><i></i><i></i><i></i></span><span id="splashTexto">Abrindo…</span></div>
+  </div>
+</div>
+
+<!-- barra do alto (fica presa no topo ao rolar) -->
+<header class="topo">
+  <button type="button" class="marca" id="btnSobre" title="Sobre o Clara Mídias"><img src="icone.svg" alt=""> <b>Clara</b>&nbsp;Mídias</button>
+  <nav class="abas">
+    <button type="button" data-aba="painel" class="sel">📊 Painel</button>
+    <button type="button" data-aba="inteligencia">🧠 Inteligência</button>
+    <button type="button" data-aba="assistente">✍ Assistente de post</button>
+    <button type="button" data-aba="lives">📺 Lives</button>
+    <button type="button" data-aba="fila" data-so-master>📤 Publicações<span id="filaN" class="contador" hidden></span></button>
+    <button type="button" data-aba="comentarios" data-so-master>💬 Comentários<span id="comentN" class="contador" hidden></span></button>
+    <button type="button" data-aba="conexoes" data-so-master>🔌 Conexões</button>
+    <button type="button" data-aba="nuvem" data-so-cliente>☁ Nuvem</button>
+  </nav>
+  <div class="espaco"></div>
+  <span class="cinza" id="quando"></span>
+  <button type="button" id="btnAlertas" title="Alertas: posts indo muito bem ou mal, metas do mês, redes paradas">🔔<span id="alertasN" class="contador" hidden></span></button>
+  <button type="button" id="btnRelatorio" title="Relatório em HTML ou PDF">📄 Relatório</button>
+  <button type="button" id="btnColetar" class="pri" data-so-master>⟳ Coletar agora</button>
+  <button type="button" id="btnReceber" class="pri" data-so-cliente title="Buscar na nuvem os números mais novos do computador Master">☁ Buscar números</button>
+</header>
+<div id="faixaAtualizar" class="faixa-atualizar" hidden><span id="faixaAtualizarTexto"></span> <button type="button" id="btnAtualizar" class="pri">Atualizar agora</button> <button type="button" id="btnAtualizarDepois">Depois</button></div>
+<div id="alertasPainel" class="alertas-painel" hidden></div>
+<div id="faixaDemo" class="faixa-demo" hidden>Demonstração: os números abaixo são inventados, só para ver a tela.</div>
+
+<main>
+  <!-- ============ PAINEL ============ -->
+  <section class="aba" data-aba="painel">
+    <div class="redes">
+      <button type="button" class="rede sel" data-rede="youtube"><span class="bola yt"></span> YouTube</button>
+      <button type="button" class="rede" data-rede="facebook"><span class="bola fb"></span> Facebook</button>
+      <button type="button" class="rede" data-rede="instagram"><span class="bola ig"></span> Instagram</button>
+    </div>
+
+    <div id="metasBloco" class="bloco metas" hidden></div>
+
+    <div id="semDados" class="vazio" hidden>
+      <p class="grande" id="semDadosIco">📺</p>
+      <p id="semDadosTit">Ainda não há números do YouTube.</p>
+      <p class="cinza" id="semDadosTxt">Conecte o canal da paróquia na aba <b>Conexões</b> e clique em <b>Coletar agora</b>.</p>
+      <p><button type="button" class="pri" data-ir="conexoes" data-so-master>🔌 Ir para Conexões</button><button type="button" class="pri" data-ir="nuvem" data-so-cliente>☁ Ir para a Nuvem</button></p>
+    </div>
+
+    <div id="painelYt" hidden>
+      <div class="canal">
+        <img id="canalFoto" alt="">
+        <div><h1 id="canalNome"></h1><div class="cinza" id="canalSub"></div></div>
+      </div>
+      <p class="obs" id="avisoAnalytics" hidden></p>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="duas-col">
+        <div class="bloco">
+          <div class="bloco-topo"><h2>Visualizações por dia</h2><span class="cinza">últimos 90 dias · linha = média de 7 dias</span></div>
+          <div id="grafDias" class="graf"></div>
+        </div>
+        <div class="bloco">
+          <div class="bloco-topo"><h2>Por tipo de conteúdo</h2><span class="cinza">últimos 28 dias</span></div>
+          <div id="porTipo"></div>
+        </div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-topo">
+          <h2>Publicações</h2>
+          <div class="filtros">
+            <select id="fTipo"><option value="">Todos os tipos</option><option value="live">Lives</option><option value="video">Vídeos</option><option value="short">Shorts</option></select>
+            <select id="fPeriodo"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="365">Último ano</option><option value="0">Tudo</option></select>
+            <input id="fBusca" type="search" placeholder="Buscar no título…">
+          </div>
+        </div>
+        <div class="tabela-caixa">
+          <table class="tabela" id="tabela">
+            <thead><tr>
+              <th></th><th data-ord="titulo">Título</th><th data-ord="tipo">Tipo</th><th data-ord="publicado">Publicado</th><th data-ord="duracaoS" class="n">Duração</th>
+              <th data-ord="views" class="n">Visualiz.</th><th data-ord="aPctMedio" class="n" title="Quanto do vídeo as pessoas assistem, em média (YouTube Analytics)">% assistido</th>
+              <th data-ord="curtidas" class="n">Curtidas</th><th data-ord="comentarios" class="n">Coment.</th><th data-ord="aCompartilhamentos" class="n">Compart.</th><th data-ord="aInscritos" class="n" title="Inscritos ganhos com este vídeo">Inscr.</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="dica">Clique numa linha para ver os detalhes e a curva de visualizações. "% assistido" e "compartilhamentos" chegam do YouTube Analytics com 1 a 2 dias de atraso.</p>
+      </div>
+    </div>
+
+    <!-- Facebook e Instagram (mesmo desenho para os dois) -->
+    <div id="painelMeta" hidden>
+      <div class="canal">
+        <img id="mFoto" alt="">
+        <div><h1 id="mNome"></h1><div class="cinza" id="mSub"></div></div>
+      </div>
+      <p class="obs" id="mAvisos" hidden></p>
+      <div class="cards" id="mCards"></div>
+      <div class="duas-col">
+        <div class="bloco">
+          <div class="bloco-topo"><h2 id="mGrafTit">Alcance por dia</h2><span class="cinza">últimos 90 dias · linha = média de 7 dias</span></div>
+          <div id="mGrafDias" class="graf"></div>
+        </div>
+        <div class="bloco">
+          <div class="bloco-topo"><h2>Por tipo de publicação</h2><span class="cinza" id="mTipoSub">mediana de alcance · últimos 90 dias</span></div>
+          <div id="mPorTipo"></div>
+        </div>
+      </div>
+      <div class="bloco">
+        <div class="bloco-topo">
+          <h2>Publicações</h2>
+          <div class="filtros">
+            <select id="mfTipo"><option value="">Todos os tipos</option></select>
+            <select id="mfPeriodo"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="365">Último ano</option><option value="0">Tudo</option></select>
+            <input id="mfBusca" type="search" placeholder="Buscar no texto…">
+          </div>
+        </div>
+        <div class="tabela-caixa">
+          <table class="tabela" id="mTabela">
+            <thead><tr>
+              <th></th><th data-ord="texto">Texto</th><th data-ord="tipo">Tipo</th><th data-ord="publicado">Publicado</th>
+              <th data-ord="alcance" class="n" title="Contas diferentes que viram a publicação">Alcance</th><th data-ord="views" class="n" title="Quantas vezes foi vista (visualizações)">Visualiz.</th>
+              <th data-ord="curtidas" class="n">Curtidas</th><th data-ord="comentarios" class="n">Coment.</th><th data-ord="compart" class="n">Compart.</th>
+              <th data-ord="salvos" class="n">Salvos</th><th data-ord="taxa" class="n" title="(curtidas + comentários + compartilhamentos + salvos) ÷ alcance — cálculo do Clara Mídias">Engaj.</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="dica">Clique numa linha para ver os detalhes. "Engaj." = interações ÷ alcance, cálculo do Clara Mídias. As métricas da Meta chegam com até 48 h de atraso.</p>
+      </div>
+      <div class="bloco" id="mStoriesBloco" hidden>
+        <div class="bloco-topo"><h2>Stories</h2><span class="cinza" id="mStoriesSub"></span></div>
+        <div class="tabela-caixa"><table class="tabela" id="mStories"><thead><tr>
+          <th></th><th>Publicado</th><th>Tipo</th><th class="n" title="Contas diferentes que viram">Alcance</th><th class="n">Visualiz.</th><th class="n">Respostas</th><th class="n">Compart.</th>
+          <th class="n" title="Toques para ir ao próximo story">Avançaram</th><th class="n" title="Toques para voltar e ver de novo">Voltaram</th><th class="n" title="Saíram dos stories">Saíram</th><th class="n" title="Deslizaram para a próxima conta">Pularam</th>
+        </tr></thead><tbody></tbody></table></div>
+        <p class="dica">A Meta só mostra os números de um story nas 24 horas em que ele fica no ar. Com o programa aberto, ele lê os stories a cada 3 horas e guarda os últimos números de cada um.</p>
+      </div>
+      <div class="bloco" id="mMarcBloco">
+        <div class="bloco-topo"><h2>Quem marcou a paróquia</h2><span class="cinza" id="mMarcSub"></span></div>
+        <div id="mMarc"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INTELIGÊNCIA ============ -->
+  <section class="aba" data-aba="inteligencia" hidden>
+    <div class="intro">
+      <h1>🧠 Inteligência</h1>
+      <p class="cinza">O que tem funcionado nas redes da paróquia, a partir dos números das próprias redes. As comparações e sugestões são <b>cálculos do Clara Mídias</b> (medianas e médias), não números oficiais das redes.</p>
+      <div class="filtros">
+        <label>Rede <select id="iRede"><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option></select></label>
+        <label>Período <select id="iPeriodo"><option value="90">Últimos 90 dias</option><option value="180" selected>Últimos 6 meses</option><option value="365">Último ano</option><option value="0">Tudo</option></select></label>
+      </div>
+    </div>
+    <div id="iVazio" class="vazio" hidden><p>Ainda não há publicações suficientes para comparar.</p></div>
+    <div id="iSugestoes" class="bloco destaque"></div>
+    <div id="iTipos"></div>
+    <div id="iPublico"></div>
+  </section>
+
+  <!-- ============ PUBLICAÇÕES — fila (0.1.9) ============ -->
+  <section class="aba" data-aba="fila" hidden>
+    <div class="intro">
+      <h1>📤 Publicações</h1>
+      <p class="cinza">Os posts agendados pelo <b>✍ Assistente de post</b>. <b>Facebook</b> e <b>YouTube</b>: o vídeo vai na hora de agendar e a própria rede
+        publica na data marcada (pode desligar o computador). <b>Instagram</b>: a rede não aceita agendamento por programa — o Clara Mídias publica na hora
+        marcada, então <b>este computador precisa estar ligado e o programa aberto</b> (pode ficar minimizado perto do relógio).</p>
+    </div>
+    <div id="filaAviso"></div>
+    <div id="filaLista"></div>
+  </section>
+
+  <!-- ============ ASSISTENTE DE POST (0.1.7) ============ -->
+  <section class="aba" data-aba="assistente" hidden>
+    <div class="intro">
+      <h1>✍ Assistente de post</h1>
+      <p class="cinza">Abra os cortes da homilia feitos no <b>Cast</b>: o Clara Mídias lê a transcrição de cada um e sugere <b>título, texto, hashtags,
+        tags e horário</b>, com base nos números das redes da paróquia. São <b>sugestões</b> (regras e cálculos do Clara Mídias, sem inteligência
+        artificial de fora): confira com o vídeo antes de publicar. Os arquivos não saem deste computador.</p>
+      <div class="filtros">
+        <button type="button" id="asAbrir" class="pri">📂 Abrir cortes…</button>
+        <label>Pregador <input id="asPregador" placeholder="ex.: Pe. João" style="width:170px"></label>
+        <label>Paróquia <input id="asParoquia" style="width:230px"></label>
+        <label title="Hashtag própria da paróquia: entra em todos os posts (e como tag no YouTube)">Hashtag da paróquia <input id="asHash" style="width:190px" placeholder="#SaoJoseOperarioIlha"></label>
+        <label>Começar em <input type="date" id="asInicio"></label>
+        <label>Até <input type="date" id="asFim" title="Último dia em que a liturgia desta homilia ainda vale"></label>
+        <label class="chk"><input type="checkbox" id="asYt" checked> YouTube Shorts</label>
+        <label class="chk"><input type="checkbox" id="asIg" checked> Reels (Instagram/Facebook)</label>
+      </div>
+    </div>
+    <details id="asLotesDet" class="bloco as-lotes" hidden><summary>📚 Lotes salvos <span id="asLotesN" class="cinza"></span></summary>
+      <div id="asLotes"></div></details>
+    <div id="asVazio" class="vazio"><p class="grande">✂</p><p>Nenhum corte aberto.</p>
+      <p class="cinza">Clique em <b>Abrir cortes…</b> e escolha os vídeos da pasta <i>Momentos › Cortes</i> do Cast (pode marcar vários de uma vez).</p></div>
+    <div id="asPlano" class="bloco destaque" hidden></div>
+    <div id="asCortes"></div>
+  </section>
+
+  <!-- ============ LIVES (0.1.10) ============ -->
+  <section class="aba" data-aba="lives" hidden>
+    <div class="intro">
+      <h1>📺 Lives</h1>
+      <p class="cinza">Título, descrição e tags para agendar as lives no <b>Cast</b>, a partir dos <b>roteiros do MiguelAngelus</b> que ainda vão acontecer
+        (data, hora, capela, nome litúrgico e as referências das leituras). Ao abrir o programa, os roteiros novos já são lidos e os textos
+        ficam prontos <b>na nuvem</b>: no Cast, em <b>Criar a live</b>, clique em <b>📥 Importar do Clara Mídias</b> (em qualquer computador
+        conectado à nuvem). O que você editar aqui fica guardado e também vai para a nuvem.</p>
+      <p class="dica" id="lvNuvem"></p>
+      <div class="filtros">
+        <button type="button" id="lvLer" class="pri">↻ Ler os roteiros</button>
+        <label class="chk"><input type="checkbox" id="lvSoMissas" checked> Só Missas</label>
+        <select id="lvLocal"></select>
+        <label>Cidade <input id="lvCidade" style="width:250px" placeholder="ex.: Ilha do Governador, Rio de Janeiro"></label>
+        <span class="cinza" id="lvLida"></span>
+      </div>
+      <label class="as-campo" style="display:block">Rodapé fixo <span class="cinza">(entra em todas as descrições — ex.: campanha, Pix, site)</span>
+        <textarea id="lvRodape" rows="3" style="width:100%" placeholder="💛 Campanha Amigos de São José: ajude a cuidar da nossa casa…"></textarea></label>
+    </div>
+    <div id="lvLista"></div>
+  </section>
+
+  <!-- ============ CONEXÕES ============ -->
+  <!-- ============ COMENTÁRIOS ============ -->
+  <section class="aba" data-aba="comentarios" hidden>
+    <div class="bloco">
+      <div class="bloco-topo"><h2>💬 Comentários e marcações</h2><span class="cinza" id="cmLida"></span></div>
+      <p class="dica">Os comentários dos últimos 30 dias (Facebook e Instagram) e 60 dias (YouTube), e quem marcou a paróquia.
+        Para responder, clique em <b>Abrir ↗</b>: o comentário abre na própria rede. Os nomes ficam só neste computador e não entram nos relatórios.</p>
+      <div class="filtros">
+        <select id="cmRede"><option value="">Todas as redes</option><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option></select>
+        <select id="cmTipo"><option value="comentario">Comentários</option><option value="marcacao">Marcações</option><option value="">Comentários e marcações</option></select>
+        <label class="chk"><input type="checkbox" id="cmSem" checked> só os sem resposta</label>
+        <input type="search" id="cmBusca" placeholder="Buscar no texto ou no nome…">
+        <button type="button" id="cmLer">⟳ Ler comentários agora</button>
+      </div>
+      <p class="obs" id="cmAvisos" hidden></p>
+      <div id="cmResumo" class="cm-resumo"></div>
+      <div id="cmLista" class="cm-lista"></div>
+    </div>
+  </section>
+
+  <section class="aba" data-aba="conexoes" hidden>
+    <div class="intro">
+      <h1>🔌 Conexões</h1>
+      <p class="cinza">As contas da paróquia que o Clara Mídias lê. O acesso fica cifrado neste computador; nada é publicado ou alterado nesta versão.</p>
+    </div>
+
+    <div class="conexoes">
+      <div class="cartao">
+        <h2><span class="bola yt"></span> YouTube</h2>
+        <p id="ytStatus" class="status"></p>
+        <ol class="passos">
+          <li id="ytPasso1">
+            <b>ID do cliente do Google</b> — o mesmo projeto do Google Cloud do Cast ("MiguelAngelus Cast"), com a <i>YouTube Data API v3</i> e a <i>YouTube Analytics API</i> ativadas.
+            <div class="botoes">
+              <button type="button" id="ytCast">Usar o do MiguelAngelus Cast</button>
+              <button type="button" id="ytArquivo">📂 Arquivo JSON do Google Cloud…</button>
+            </div>
+          </li>
+          <li id="ytPasso2">
+            <b>Entrar com a conta do canal</b> — no navegador, escolha a conta do canal da paróquia e marque as <b>duas</b> permissões (ver o YouTube e ver os relatórios do Analytics).
+            <div class="botoes">
+              <button type="button" id="ytConectar" class="pri">Conectar o YouTube</button>
+              <button type="button" id="ytDesconectar" class="perigo" hidden>Desconectar</button>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="cartao">
+        <h2><span class="bola fb"></span> Facebook <span class="bola ig"></span> Instagram</h2>
+        <p id="metaStatus" class="status"></p>
+        <ol class="passos">
+          <li id="metaPasso1">
+            <b>Chave secreta do app</b> — no painel de desenvolvedores da Meta, app <i>Clara Mídias</i> › Configurações do app › Básico › <i>Chave secreta do app</i> (Mostrar). Cole aqui; ela fica cifrada só neste computador.
+            <div class="botoes">
+              <input type="password" id="metaSegredo" autocomplete="off" placeholder="32 letras e números" style="flex:1;min-width:220px">
+              <button type="button" id="metaSalvarSegredo">Guardar</button>
+              <button type="button" id="metaAbrirPainel">Abrir o painel da Meta ↗</button>
+            </div>
+          </li>
+          <li id="metaPasso2">
+            <b>Entrar com o Facebook</b> — com a conta que administra a Página da paróquia. Na janela, deixe marcadas a <b>Página</b> e a conta do <b>Instagram</b>.
+            <div class="botoes">
+              <button type="button" id="metaConectar" class="pri">Conectar Facebook e Instagram</button>
+              <select id="metaPagina" hidden></select>
+              <button type="button" id="metaDesconectar" class="perigo" hidden>Desconectar</button>
+            </div>
+          </li>
+          <li id="metaPasso3">
+            <b>Para publicar pelo Clara Mídias</b> (opcional) — no painel da Meta, app <i>Clara Mídias</i> › Login do Facebook para Empresas › Configurações,
+            crie uma configuração com as permissões de <b>publicar na Página</b> (<code>pages_manage_posts</code>) e <b>no Instagram</b> (<code>instagram_content_publish</code>),
+            além das de leitura. Cole aqui o <b>ID da configuração</b> e clique em <i>Conectar de novo</i> acima.
+            <div class="botoes">
+              <input type="text" id="metaConfigPublicar" autocomplete="off" placeholder="ID da configuração (só números)" style="flex:1;min-width:220px">
+              <button type="button" id="metaSalvarConfig">Guardar</button>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="cartao">
+        <h2>📅 Agenda da paróquia</h2>
+        <p id="agStatus" class="status"></p>
+        <p class="cinza">Os eventos da agenda da <b>Secretaria MiguelAngelus</b> (os mesmos da aba 🎉 Eventos), lidos da nuvem dela no Google Drive. Servem para a Inteligência comparar as publicações feitas perto dos eventos. Só título e datas; marcações, intenções e pessoas nunca são lidas. Não precisa conectar nada: o Clara Mídias usa a conexão que a Secretaria já tem neste computador.</p>
+        <div class="botoes"><button type="button" id="agLer">Ler a agenda agora</button></div>
+        <div id="agProximos"></div>
+      </div>
+      <div class="cartao">
+        <h2>☁ Números para a Pascom</h2>
+        <p id="pkStatus" class="status"></p>
+        <p class="cinza">Este computador é o <b>Master</b>: ele está ligado às redes, coleta e publica. Depois de cada coleta ele manda os <b>números</b>
+          (sem comentários nem nomes de pessoas) para a nuvem da paróquia, na pasta <i>MiguelAngelus/Midias</i>. Os computadores da Pascom instalados como
+          <b>Cliente</b> leem de lá: veem o Painel, a Inteligência e os Relatórios sem precisar se ligar às redes.</p>
+        <div class="botoes"><button type="button" id="pkEnviar">Mandar agora</button> <button type="button" id="pkVirarCliente">Trocar este computador para Cliente…</button></div>
+      </div>    </div>
+  </section>
+
+  <!-- ============ NUVEM (modo Cliente) ============ -->
+  <section class="aba" data-aba="nuvem" hidden>
+    <div class="intro">
+      <h1>☁ Nuvem da paróquia</h1>
+      <p class="cinza">Este computador é um <b>Cliente</b>: não se liga ao YouTube, ao Facebook nem ao Instagram. Os números vêm do computador
+        <b>Master</b> da Pascom, pela nuvem da paróquia (Google Drive, a mesma conta do MiguelAngelus). Coleta, publicação e comentários ficam no Master;
+        aqui você tem o Painel, a Inteligência, os Relatórios, o Assistente de post e as Lives.</p>
+    </div>
+    <div class="conexoes">
+      <div class="cartao">
+        <h2>☁ Conta Google da paróquia</h2>
+        <p id="nvStatus" class="status"></p>
+        <p class="cinza" id="nvExplica"></p>
+        <div class="botoes">
+          <button type="button" id="nvConectar" class="pri">Entrar com a conta da paróquia</button>
+          <button type="button" id="nvArquivo">📂 Arquivo JSON do Google Cloud…</button>
+          <button type="button" id="nvDesconectar" class="perigo" hidden>Desligar</button>
+        </div>
+      </div>
+      <div class="cartao">
+        <h2>📊 Números do Master</h2>
+        <p id="nvPacote" class="status"></p>
+        <div class="botoes"><button type="button" id="nvReceber" class="pri">☁ Buscar agora</button> <button type="button" id="nvVirarMaster">Trocar este computador para Master…</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- detalhes de uma publicação -->
+<div id="detalhe" class="modal" hidden>
+  <div class="modal-caixa larga">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <div id="detalheCorpo"></div>
+  </div>
+</div>
+
+<!-- Sobre: abre no ícone ou no nome do programa, como nos outros da série -->
+<!-- relatório -->
+<div id="dlgAgendar" class="modal" hidden>
+  <div class="modal-caixa larga">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <h2>📤 Agendar publicação</h2>
+    <div id="agCorpo"></div>
+  </div>
+</div>
+
+<div id="relatorio" class="modal" hidden>
+  <div class="modal-caixa">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <h2>📄 Relatório das redes</h2>
+    <p class="cinza">Uma página única, com gráficos e imagens dentro dela: abre em qualquer navegador, sem internet, e pode ir por e-mail ou WhatsApp. Ou em PDF, pronto para imprimir.</p>
+    <div class="rel-linha"><label>Tipo <select id="rTipo"><option value="numeros">Números do período</option><option value="intel">Inteligência (o que tem funcionado)</option></select></label></div>
+    <div class="rel-linha so-intel" hidden><label>Publicações dos <select id="rIntelPeriodo"><option value="90">últimos 90 dias</option><option value="180" selected>últimos 6 meses</option><option value="365">último ano</option><option value="0">todas as lidas</option></select></label></div>
+    <div class="rel-linha so-numeros"><label>Período <select id="rPreset"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="mes">Mês passado</option><option value="este">Este mês</option><option value="90">Últimos 90 dias</option><option value="livre">Escolher datas…</option></select></label></div>
+    <div class="rel-linha so-numeros"><label>De <input type="date" id="rDe"></label> <label>até <input type="date" id="rAte"></label></div>
+    <div class="rel-linha" id="rRedes"></div>
+    <div class="rel-linha so-numeros"><label class="chk"><input type="checkbox" id="rMini" checked> Incluir as miniaturas das publicações</label></div>
+    <p class="dica so-numeros">Os números dia a dia (visualizações, alcance) existem só para os últimos 90 dias.</p>
+    <div class="botoes"><button type="button" id="rHtml">💾 Salvar página (HTML)</button><button type="button" id="rPdf" class="pri">📄 Salvar PDF</button></div>
+  </div>
+</div>
+
+<div id="dlgMetas" class="modal" hidden>
+  <div class="modal-caixa">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <h2>🎯 Metas do mês</h2>
+    <p class="dica">Valem para o mês corrente e para os próximos, até você mudar. Deixe em branco o que não quiser acompanhar.
+      Entre parênteses, o resultado do mês passado (quando o Clara Mídias tem os números).</p>
+    <div id="metasCampos" class="metas-campos"></div>
+    <div class="botoes"><button type="button" id="metasSalvar" class="pri">Salvar metas</button> <button type="button" data-fechar>Cancelar</button></div>
+  </div>
+</div>
+
+<div id="sobre" class="modal" hidden>
+  <div class="modal-caixa sobre">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <div class="sobre-topo"><img src="icone.svg" alt=""><div><div class="sobre-nome"><span class="ouro">Clara</span> <span class="azul">Mídias</span></div>
+      <div class="dica">As redes sociais da paróquia, com inteligência · da série MiguelAngelus · <span id="sobreVersao"></span></div></div></div>
+    <p>O <b>Clara Mídias</b> é o programa da Pascom da <b>Paróquia São José Operário</b> para acompanhar as redes sociais da paróquia:
+      quanto cada publicação alcançou, o que tem funcionado melhor (dia, horário, duração, tipo) e sugestões para as próximas.
+      Já lê o YouTube, o Facebook e o Instagram; depois vem a ajuda para publicar.</p>
+    <p>O nome é uma homenagem à <b>Ana Clara</b>, coroinha da paróquia e especialista em vídeos para as redes sociais — a mesma
+      inspiração do <b>Clara Studio</b> e da <b>Clara Press</b>.</p>
+    <p class="dica">Os números vêm das APIs oficiais (YouTube Data e Analytics, e a Graph API da Meta) e ficam só neste computador. Comparações e
+      sugestões são cálculos do Clara Mídias. Faz parte da série, ao lado do <b>MiguelAngelus</b>, da <b>Secretaria</b>, do <b>Cast</b>,
+      da <b>Mesa</b>, do <b>Clara Studio</b> e da <b>Clara Press</b>.</p>
+    <div class="creditos">
+      <div class="credito"><img class="foto" src="img/foto-ana-clara.webp" alt="Ana Clara">
+        <div><span class="dica">Inspirou o nome</span><b>Ana Clara</b></div></div>
+      <div class="credito"><img class="foto" src="img/foto-marcio.webp" alt="Marcio">
+        <div><span class="dica">Idealizou e desenvolveu o Clara Mídias</span><b>Marcio Aurelio Rios Martins</b></div></div>
+    </div>
+    <div class="sobre-brasoes">
+      <figure><img src="img/brasao-paroquia.webp" alt="Brasão da Paróquia São José Operário"><figcaption>Paróquia São José Operário (RJ)</figcaption></figure>
+      <figure><img src="img/brasao-pascom.webp" alt="Pascom"><figcaption>Pascom São José Operário</figcaption></figure>
+    </div>
+    <div class="sobre-redes">
+      <button type="button" data-link="https://www.saojoseoperarioilha.com.br/">🌐 saojoseoperarioilha.com.br</button>
+      <button type="button" data-link="https://www.youtube.com/@SaoJos%C3%A9Oper%C3%A1rioIlha">▶ São José Operário Ilha</button>
+      <button type="button" data-link="mailto:contato.miguelangelus@gmail.com">✉ contato.miguelangelus@gmail.com</button>
+      <button type="button" id="btnBuscarVersao" title="Procurar agora se saiu uma versão nova do Clara Mídias">⬆ Buscar atualização</button>
+    </div>
+    <p class="dica" style="text-align:center;margin:6px 0 0">Programa livre (licença MIT), feito para as paróquias. Agradecimento ao Luciano, da Paróquia Coração Eucarístico de Jesus e Santa Marina.</p>
+  </div>
+</div>
+
+<div id="dlgModo" class="modal" hidden>
+  <div class="modal-caixa">
+    <h2>Como este computador vai usar o Clara Mídias?</h2>
+    <div class="modo-opcoes">
+      <button type="button" class="modo-op" data-modo="master"><b>🖥 Master</b><span>O computador da Pascom ligado às redes (YouTube, Facebook e Instagram): coleta os números, publica e agenda,
+        e manda os números para a nuvem da paróquia. Só um por paróquia.</span></button>
+      <button type="button" class="modo-op" data-modo="cliente"><b>💻 Cliente</b><span>Para o pessoal da Pascom: não se liga a nenhuma rede. Lê os números do Master pela nuvem (conta Google da paróquia)
+        e tem o Painel, a Inteligência, os Relatórios, o Assistente de post e as Lives.</span></button>
+    </div>
+    <p class="dica">Dá para trocar depois (Conexões, no Master; ☁ Nuvem, no Cliente).</p>
+  </div>
+</div>
+
+<div id="trabalhando" class="trabalhando" hidden><span class="pontos"><i></i><i></i><i></i></span> <span id="trabalhandoTxt"></span></div>
+<div id="aviso" class="aviso" hidden></div>
+<script src="app.js"></script>
+<script src="relatorio.js"></script>
+<script src="assistente.js"></script>
+<script src="publicar.js"></script>
+<script src="lives.js"></script>
+</body>
+</html>
