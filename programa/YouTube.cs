@@ -230,7 +230,7 @@ namespace ClaraMidias
             var tags = new JsonArray(); int total = 0;
             foreach (var t in (p.Tags ?? "").Split(',').Select(x => x.Trim()).Where(x => x != ""))
             { if (total + t.Length + 2 > 480) break; tags.Add(t); total += t.Length + 2; }
-            var status = new JsonObject { ["privacyStatus"] = agendar != null ? "private" : "public", ["selfDeclaredMadeForKids"] = false };
+            var status = new JsonObject { ["privacyStatus"] = agendar != null ? "private" : "public", ["selfDeclaredMadeForKids"] = p.ParaCriancas };
             if (agendar != null) status["publishAt"] = agendar.Value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", ci);
             var corpo = new JsonObject
             {
@@ -257,7 +257,7 @@ namespace ClaraMidias
             if (!r1.IsSuccessStatusCode) throw new ErroUsuario(Explicar(texto, (int)r1.StatusCode, false, "upload"));
             var id = (string)JsonNode.Parse(texto)?["id"] ?? throw new ErroUsuario("o YouTube não devolveu o vídeo enviado");
             Registro.Info($"YouTube: enviado {id} ({(agendar != null ? "agendado para " + agendar.Value.ToString("dd/MM HH:mm") : "público")})");
-            return (id, "https://www.youtube.com/shorts/" + id);
+            return (id, p.ParaCriancas ? "https://www.youtube.com/watch?v=" + id : "https://www.youtube.com/shorts/" + id);
         }
 
         // capa: só depois de o YouTube terminar de processar o vídeo. Devolve false se ainda não deu (tentar depois).

@@ -40,6 +40,8 @@ namespace ClaraMidias
         public string Tags { get; set; }                   // YouTube, separadas por vírgula
         public DateTime Quando { get; set; }               // hora marcada (local)
         public string Lote { get; set; }
+        public bool ParaCriancas { get; set; }             // (23/12/2026) 🧸 vídeo da área Infantil: YouTube "feito para crianças"
+        public string Infantil { get; set; }               // id do pedido do Clara Studio (Studio/Infantil na nuvem)
         public Dictionary<string, EstadoRede> Redes { get; set; } = new();
     }
 

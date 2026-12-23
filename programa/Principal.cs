@@ -37,12 +37,13 @@ namespace ClaraMidias
             // (0.1.9) fila de publicação: relógio de 30 s; avisos; fechar com post do Instagram esperando → bandeja
             Publicador.Notificar = (t, x) => { if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => Notificar(t, x))); };
             Publicador.Mudou = () => { if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => Enviar(new { tipo = "fila" }))); };
-            relogio.Tick += (s, e) => { if (Modo.Cliente) return; Publicador.ManterAcordado(); _ = Publicador.Processar(); };
+            relogio.Tick += (s, e) => { if (Modo.Cliente) return; Publicador.ManterAcordado(); _ = Publicador.Processar(); if (++ticks % 10 == 1) _ = Infantil.Varrer(); };   // (23/12/2026) 🧸 pedidos do Studio a cada 5 min
             relogio.Start();
             FormClosing += AoFechar;
         }
 
         readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer { Interval = 30000 };
+        int ticks;
         bool sairDeVez;
 
         void AoFechar(object s, FormClosingEventArgs e)

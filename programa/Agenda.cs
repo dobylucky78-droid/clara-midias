@@ -159,7 +159,7 @@ namespace ClaraMidias
             if (!tr.IsSuccessStatusCode) throw new ErroUsuario(tt.Contains("invalid_grant") ? $"o acesso da {cr.fonte} ao Google Drive expirou: conecte de novo" : "Google: o acesso da " + cr.fonte + " ao Drive não foi renovado");
             return (string)JsonNode.Parse(tt)["access_token"];
         }
-        static async Task<JsonNode> PedirDrive(string tok, HttpMethod m, string url, HttpContent c = null)
+        internal static async Task<JsonNode> PedirDrive(string tok, HttpMethod m, string url, HttpContent c = null)
         {
             using var req = new HttpRequestMessage(m, url) { Content = c };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tok);
@@ -167,7 +167,7 @@ namespace ClaraMidias
             if (!r.IsSuccessStatusCode) throw new ErroUsuario($"Google Drive ({(int)r.StatusCode}): " + (t.Length > 200 ? t[..200] : t));
             return JsonNode.Parse(t);
         }
-        static async Task<JsonNode> AcharDrive(string tok, string q, string campos = "id")
+        internal static async Task<JsonNode> AcharDrive(string tok, string q, string campos = "id")
         {
             var d = await PedirDrive(tok, HttpMethod.Get, Api + "files?fields=files(" + campos + ")&q=" + Q(q));
             var l = d["files"]?.AsArray(); return l != null && l.Count > 0 ? l[0] : null;

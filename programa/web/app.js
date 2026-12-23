@@ -105,6 +105,9 @@ async function comecar() {
     await lerMarcos();
     desenharTudo();
   } catch (e) { aviso(e.message, true); }
+  // (1.0.1) a abertura fica pelo menos 5 s na tela (pedido de 22/12), mesmo quando os dados chegam antes
+  const falta = 5000 - performance.now();
+  if (falta > 0) await new Promise(r => setTimeout(r, falta));
   $('#splash').classList.add('saindo'); setTimeout(() => $('#splash').hidden = true, 450);
   aplicarModo();
   if (!EST?.modo && !EST?.demo) $('#dlgModo').hidden = false;   // (1.0.0) 1ª vez: Master ou Cliente

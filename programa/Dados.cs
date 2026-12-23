@@ -88,15 +88,15 @@ namespace ClaraMidias
 
         public static void Carregar()
         {
-            if (Program.Demo) { Yt = Demonstracao.Gerar(); return; }
-            CarregarMeta(); CarregarStories(); Agenda.Carregar(); Agenda.CarregarRoteiros(); Comentarios.Carregar();
+            if (Program.Demo) { Yt = Demonstracao.Gerar(); Vitrine.Agendar(); return; }
+            CarregarMeta(); CarregarStories(); Vitrine.Agendar(); Agenda.Carregar(); Agenda.CarregarRoteiros(); Comentarios.Carregar();
             try { if (File.Exists(Arquivo)) Yt = JsonSerializer.Deserialize<DadosYt>(File.ReadAllText(Arquivo)); }
             catch (Exception e) { Registro.Erro("ler youtube.json", e); }
         }
 
         public static void Salvar(DadosYt d)
         {
-            Yt = d;
+            Yt = d; Vitrine.Agendar();   // (23/12/2026) lista pública para o site (Clara Press)
             if (Program.Demo) return;
             var tmp = Arquivo + ".novo";
             File.WriteAllText(tmp, JsonSerializer.Serialize(d, js));
@@ -153,6 +153,7 @@ namespace ClaraMidias
         public static void SalvarMeta(DadosMeta d)
         {
             if (d.Rede == "facebook") Fb = d; else Ig = d;
+            Vitrine.Agendar();
             var arq = ArqMeta(d.Rede);
             File.WriteAllText(arq + ".novo", JsonSerializer.Serialize(d, js));
             File.Move(arq + ".novo", arq, true);
@@ -211,7 +212,9 @@ namespace ClaraMidias
         // histórico só as linhas deles (o histórico é o que dá os "marcos" de 1 h, 6 h, 24 h, 7 e 30 dias).
         public static void AtualizarYt(IEnumerable<VideoYt> relidos)
         {
-            if (Yt == null || Program.Demo) return;
+            if (Yt == null) return;
+            Vitrine.Agendar();
+            if (Program.Demo) return;
             File.WriteAllText(Arquivo + ".novo", JsonSerializer.Serialize(Yt, js));
             File.Move(Arquivo + ".novo", Arquivo, true);
             var sb = new StringBuilder(); var t = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
@@ -221,6 +224,7 @@ namespace ClaraMidias
 
         public static void AtualizarMeta(DadosMeta d, IEnumerable<PostMeta> relidos)
         {
+            Vitrine.Agendar();
             var arq = ArqMeta(d.Rede);
             File.WriteAllText(arq + ".novo", JsonSerializer.Serialize(d, js));
             File.Move(arq + ".novo", arq, true);
