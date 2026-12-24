@@ -3,6 +3,8 @@
 //  - redes-publicas.json, aqui e na nuvem da paróquia (Google Drive, "MiguelAngelus/Midias/redes-publicas.json").
 //  - Só o que qualquer pessoa já vê na rede: rede, tipo, data, título/legenda curta, link e capa. Nenhum número
 //    (alcance, curtidas…), nenhum comentário, nenhuma marcação, nenhum Story (somem em 24 h).
+//  - (23/12, noite) 10 por rede: até 5 de mais engajamento (dos últimos 180 dias) marcadas com "destaque", e o resto com
+//    as mais novas. Vai só a marca "destaque" (sim/não) — os números continuam só aqui.
 //  - Atualiza sozinha depois de cada coleta e da releitura de hora em hora; só manda para a nuvem se mudou.
 //  - Só o computador Master manda (o Cliente não coleta). Cópia de teste (demo ou MIDIAS_SEM_NUVEM=1) grava só aqui.
 using System;
@@ -24,11 +26,14 @@ namespace ClaraMidias
         public string Titulo { get; set; } = "";    // título (YouTube) ou começo da legenda (Meta)
         public string Link { get; set; } = "";
         public string Capa { get; set; } = "";      // endereço da imagem (a da Meta expira em poucos dias: o Press guarda uma cópia)
+        public bool Destaque { get; set; }          // entre as de mais engajamento da rede (sem o número)
     }
 
     static class Vitrine
     {
-        public const int PorRede = 40;
+        public const int PorRede = 10;      // postagens por rede no site
+        public const int Destaques = 5;     // quantas delas são as de mais engajamento
+        const int JanelaDestaqueDias = 180; // engajamento só conta para postagens recentes (uma antiga famosa não fica para sempre)
         static readonly JsonSerializerOptions js = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         static string Arquivo => Path.Combine(Program.PastaDados, "redes-publicas.json");
         static string conteudo = "";
@@ -44,32 +49,39 @@ namespace ClaraMidias
             var c = t.LastIndexOf(' ', max); return t.Substring(0, c > max / 2 ? c : max).TrimEnd(',', '.', ';', ':') + "…";
         }
 
+        // as de mais engajamento (dentro da janela) + as mais novas, sem repetir; devolve (item, destaque)
+        internal static List<(T item, bool destaque)> Escolher<T>(IEnumerable<T> todos, Func<T, DateTime> data, Func<T, long> engaj, DateTime agora)
+        {
+            var l = todos.ToList();
+            var top = l.Where(x => data(x) >= agora.AddDays(-JanelaDestaqueDias) && engaj(x) > 0)
+                       .OrderByDescending(engaj).ThenByDescending(data).Take(Destaques).ToList();
+            var resto = l.Except(top).OrderByDescending(data).Take(PorRede - top.Count);
+            return top.Select(x => (x, true)).Concat(resto.Select(x => (x, false))).ToList();
+        }
+
         public static List<PostPublico> Montar()
         {
             var agora = DateTime.Now; var l = new List<PostPublico>();
             if (Dados.Yt?.Videos != null)
-                l.AddRange(Dados.Yt.Videos
-                    .Where(v => v.Privacidade == "public" && v.Publicado <= agora && v.Id != "")
-                    .OrderByDescending(v => v.Publicado).Take(PorRede)
-                    .Select(v => new PostPublico
+                foreach (var (v, dest) in Escolher(Dados.Yt.Videos.Where(v => v.Privacidade == "public" && v.Publicado <= agora && v.Id != ""),
+                             v => v.Publicado, v => v.Curtidas + v.Comentarios * 2 + v.ACompartilhamentos * 3, agora))
+                    l.Add(new PostPublico
                     {
                         Rede = "youtube", Id = v.Id, Tipo = v.Tipo, Data = v.Publicado.ToString("yyyy-MM-ddTHH:mm"), Titulo = Curto(v.Titulo, 140),
                         Link = v.Tipo == "short" ? "https://www.youtube.com/shorts/" + v.Id : "https://www.youtube.com/watch?v=" + v.Id,
-                        Capa = "https://i.ytimg.com/vi/" + v.Id + "/hqdefault.jpg",
-                    }));
+                        Capa = "https://i.ytimg.com/vi/" + v.Id + "/hqdefault.jpg", Destaque = dest,
+                    });
             foreach (var d in new[] { Dados.Fb, Dados.Ig })
                 if (d?.Posts != null)
-                    l.AddRange(d.Posts
-                        .Where(p => p.Link != "" && p.Publicado <= agora)
-                        .OrderByDescending(p => p.Publicado).Take(PorRede)
-                        .Select(p => new PostPublico
+                    foreach (var (p, dest) in Escolher(d.Posts.Where(p => p.Link != "" && p.Publicado <= agora), p => p.Publicado,
+                                 p => p.Interacoes ?? ((p.Curtidas ?? 0) + (p.Comentarios ?? 0) * 2 + (p.Compart ?? 0) * 3 + (p.Salvos ?? 0) * 2), agora))
+                        l.Add(new PostPublico
                         {
                             Rede = d.Rede, Id = p.Id, Tipo = p.Tipo, Data = p.Publicado.ToString("yyyy-MM-ddTHH:mm"),
-                            Titulo = Curto(p.Texto, 140), Link = p.Link, Capa = p.Miniatura ?? "",
-                        }));
+                            Titulo = Curto(p.Texto, 140), Link = p.Link, Capa = p.Miniatura ?? "", Destaque = dest,
+                        });
             return l.OrderByDescending(p => p.Data).ToList();
         }
-
         // chamada depois de cada gravação dos dados; espera um pouco para juntar Facebook + Instagram da mesma coleta
         public static void Agendar()
         {
@@ -84,7 +96,7 @@ namespace ClaraMidias
                 if (Modo.Cliente) return;
                 var l = Montar(); Total = l.Count;
                 // a capa da Meta muda de endereço a cada leitura (assinatura nova): não conta como mudança
-                var chave = JsonSerializer.Serialize(l.Select(p => new { p.Rede, p.Id, p.Data, p.Titulo, p.Link, capa = p.Rede == "youtube" ? p.Capa : "" }), js);
+                var chave = JsonSerializer.Serialize(l.Select(p => new { p.Rede, p.Id, p.Data, p.Titulo, p.Link, p.Destaque, capa = p.Rede == "youtube" ? p.Capa : "" }), js);
                 if (chave == conteudo && EnviadoNuvem != null && ErroNuvem == "") return;   // com erro, tenta de novo na próxima vez
                 conteudo = chave;
                 var json = JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = l }, js);
