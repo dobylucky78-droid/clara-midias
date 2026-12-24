@@ -3,6 +3,7 @@
 //  - redes-publicas.json, aqui e na nuvem da paróquia (Google Drive, "MiguelAngelus/Midias/redes-publicas.json").
 //  - Só o que qualquer pessoa já vê na rede: rede, tipo, data, título/legenda curta, link e capa. Nenhum número
 //    (alcance, curtidas…), nenhum comentário, nenhuma marcação, nenhum Story (somem em 24 h).
+//  - (24/12) do Facebook vão 20 (o Press tira as que também estão no Instagram/YouTube e fica com 10).
 //  - (23/12, noite) 10 por rede: até 5 de mais engajamento (dos últimos 180 dias) marcadas com "destaque", e o resto com
 //    as mais novas. Vai só a marca "destaque" (sim/não) — os números continuam só aqui.
 //  - Atualiza sozinha depois de cada coleta e da releitura de hora em hora; só manda para a nuvem se mudou.
@@ -32,6 +33,7 @@ namespace ClaraMidias
     static class Vitrine
     {
         public const int PorRede = 10;      // postagens por rede no site
+        public const int PorRedeFacebook = 20;  // (24/12) do Facebook vão mais: o Press tira as repetidas do Instagram/YouTube e fica com 10 exclusivas
         public const int Destaques = 5;     // quantas delas são as de mais engajamento
         const int JanelaDestaqueDias = 180; // engajamento só conta para postagens recentes (uma antiga famosa não fica para sempre)
         static readonly JsonSerializerOptions js = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -50,12 +52,12 @@ namespace ClaraMidias
         }
 
         // as de mais engajamento (dentro da janela) + as mais novas, sem repetir; devolve (item, destaque)
-        internal static List<(T item, bool destaque)> Escolher<T>(IEnumerable<T> todos, Func<T, DateTime> data, Func<T, long> engaj, DateTime agora)
+        internal static List<(T item, bool destaque)> Escolher<T>(IEnumerable<T> todos, Func<T, DateTime> data, Func<T, long> engaj, DateTime agora, int quantos = PorRede)
         {
             var l = todos.ToList();
             var top = l.Where(x => data(x) >= agora.AddDays(-JanelaDestaqueDias) && engaj(x) > 0)
                        .OrderByDescending(engaj).ThenByDescending(data).Take(Destaques).ToList();
-            var resto = l.Except(top).OrderByDescending(data).Take(PorRede - top.Count);
+            var resto = l.Except(top).OrderByDescending(data).Take(quantos - top.Count);
             return top.Select(x => (x, true)).Concat(resto.Select(x => (x, false))).ToList();
         }
 
@@ -74,7 +76,8 @@ namespace ClaraMidias
             foreach (var d in new[] { Dados.Fb, Dados.Ig })
                 if (d?.Posts != null)
                     foreach (var (p, dest) in Escolher(d.Posts.Where(p => p.Link != "" && p.Publicado <= agora), p => p.Publicado,
-                                 p => p.Interacoes ?? ((p.Curtidas ?? 0) + (p.Comentarios ?? 0) * 2 + (p.Compart ?? 0) * 3 + (p.Salvos ?? 0) * 2), agora))
+                                 p => p.Interacoes ?? ((p.Curtidas ?? 0) + (p.Comentarios ?? 0) * 2 + (p.Compart ?? 0) * 3 + (p.Salvos ?? 0) * 2), agora,
+                                 d.Rede == "facebook" ? PorRedeFacebook : PorRede))
                         l.Add(new PostPublico
                         {
                             Rede = d.Rede, Id = p.Id, Tipo = p.Tipo, Data = p.Publicado.ToString("yyyy-MM-ddTHH:mm"),
