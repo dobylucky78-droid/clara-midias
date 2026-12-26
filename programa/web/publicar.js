@@ -18,6 +18,8 @@ async function carregarFila() {
   if (typeof AS !== 'undefined' && AS.length && !$('section[data-aba="assistente"]').hidden) marcarNaFila();
 }
 
+// (26/12/2026) quem entra no post do Instagram
+const perfisFila = p => { const l = [...(p.mencoes || []).map(u => '@' + u), ...(p.marcarIg || []).map(u => '🏷 @' + u), ...(p.colaboradores || []).map(u => '🤝 @' + u)]; return l.length ? ' · 👥 ' + esc(l.join(' ')) : ''; };
 function desenharFila() {
   const probl = FILA.filter(p => Object.values(p.redes).some(r => r.estado === 'erro' || r.estado === 'atrasado')).length;
   $('#filaN').textContent = probl; $('#filaN').hidden = !probl;
@@ -29,7 +31,7 @@ function desenharFila() {
        o próximo em <b>${fmtDH(igEspera.map(p => p.quando).sort()[0])}</b>. Se fechar a janela, o programa oferece ficar minimizado perto do relógio.</div>` : '';
   const cartao = p => `<div class="bloco fila-item">
       <div class="bloco-topo"><h2>${fmtDH(p.quando)} · ${esc(p.titulo || p.nome)}</h2>
-        <span class="cinza">${esc(p.nome)}${p.capa ? ' · com capa' : ''}</span></div>
+        <span class="cinza">${esc(p.nome)}${p.capa ? ' · com capa' : ''}${perfisFila(p)}</span></div>
       ${Object.entries(p.redes).map(([rede, r]) => {
         const [ic, nome] = ESTADO_R[r.estado] || ['', r.estado];
         const bts = [];
@@ -96,6 +98,7 @@ function abrirAgendar(idxs) {
     <div class="ag-redes">${['youtube', 'facebook', 'instagram'].map(r => `<label class="chk${pode[r] ? '' : ' cinza'}" title="${pode[r] ? '' : esc(porque[r])}">
       <input type="checkbox" data-ag-rede="${r}" ${pode[r] && quer[r] ? 'checked' : ''} ${pode[r] ? '' : 'disabled'}> <span class="bola ${BOLA_R[r]}"></span> ${NOME_R[r]}
       ${pode[r] ? '' : `<small>— ${esc(porque[r])}</small>`}</label>`).join('')}</div>
+    <div class="bloco ag-perfis" id="agPerfis"></div>
     <table class="tabela ag-itens"><thead><tr><th>#</th><th>Quando</th><th>Post</th><th>Conferência</th></tr></thead><tbody>
     ${AG.map((a, k) => `<tr><td>${a.i + 1}</td><td><input type="datetime-local" data-ag-quando="${k}" value="${isoLocal(a.quando)}"></td>
       <td>${esc(AS[a.i].titCurto || AS[a.i].nome)}<br><small class="cinza">${esc(AS[a.i].nome)}${AS[a.i].capa ? ' · capa: ' + esc(AS[a.i].capa) : ' · <span class="as-ruim">sem capa gravada</span>'}</small></td>
@@ -116,6 +119,7 @@ function abrirAgendar(idxs) {
   $$('#agCorpo [data-ag-rede], #agCorpo [data-ag-ok]').forEach(x => x.onchange = conferirAgendar);
   $('#agCorpo [data-fechar-ag]').onclick = () => $('#dlgAgendar').hidden = true;
   $('#agConfirmar').onclick = confirmarAgendar;
+  desenharPerfis();
   // duração real do arquivo (o corte do Cast tem a vinheta além do trecho da homilia)
   AG.forEach(a => {
     const c = AS[a.i]; if (!c.url) return;
@@ -123,6 +127,43 @@ function abrirAgendar(idxs) {
     v.onloadedmetadata = () => { a.dur = v.duration; v.removeAttribute('src'); v.load(); conferirAgendar(); };
   });
   conferirAgendar();
+}
+
+// (26/12/2026) 👥 perfis no Instagram: lista da casa (preferencias.json, só neste computador) e como cada um entra no post
+const MODO_P = { '': '— não marcar', legenda: '@ na legenda', marcar: '🏷 marcar no vídeo', colab: '🤝 colaborador' };
+const usuarioIg = u => (u || '').trim().replace(/^@+/, '').toLowerCase();
+const perfisCasa = () => (PREFS.perfisIg ||= ['pe.laurindoaguiar', 'pe.lidio_msf', 'coroinhassjoilha'].map(u => ({ u, modo: '' })));
+function perfisAg() {
+  const ps = perfisCasa(), d = { mencoes: [], marcarIg: [], colaboradores: [] };
+  ps.forEach(p => { if (p.modo === 'legenda') d.mencoes.push(p.u); else if (p.modo === 'marcar') d.marcarIg.push(p.u); else if (p.modo === 'colab') d.colaboradores.push(p.u); });
+  return d;
+}
+function desenharPerfis() {
+  const box = $('#agPerfis'); if (!box) return;
+  const ig = redesAg().includes('instagram'); box.hidden = !ig;
+  const ps = perfisCasa();
+  box.innerHTML = `<div class="bloco-topo"><h2>👥 Perfis no Instagram</h2><span class="cinza">vale para todos os posts desta janela</span></div>
+    ${ps.length ? `<table class="tabela"><tbody>${ps.map((p, k) => `<tr><td><b>@${esc(p.u)}</b></td>
+      <td><select data-perfil-modo="${k}">${Object.entries(MODO_P).map(([v, t]) => `<option value="${v}" ${(p.modo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><button type="button" class="as-copiar" data-perfil-tirar="${k}" title="Tirar da lista">×</button></td></tr>`).join('')}</tbody></table>`
+      : '<p class="cinza">Nenhum perfil na lista ainda.</p>'}
+    <div class="botoes"><input id="agPerfilNovo" placeholder="@perfil (ex.: @coroinhassjoilha)" style="min-width:240px"> <button type="button" id="agPerfilAdd">＋ Pôr na lista</button></div>
+    <ul class="sugestoes">
+      <li><b>@ na legenda</b>: o nome entra no fim do texto e a pessoa recebe a notificação (até 20 por post).</li>
+      <li><b>Marcar no vídeo</b>: o post vai para a aba “marcados” do perfil — <b>só perfil público</b>.</li>
+      <li><b>Colaborador</b>: o Reel aparece também no perfil da pessoa depois que ela <b>aceitar o convite</b> no Instagram (até 3 por post).</li>
+      <li>Se o Instagram recusar a marcação ou o convite, o post sai mesmo assim, com o @ na legenda (e o aviso aparece na fila).</li>
+    </ul>`;
+  $$('#agPerfis [data-perfil-modo]').forEach(s => s.onchange = () => { ps[+s.dataset.perfilModo].modo = s.value; salvarPrefs(); conferirAgendar(); });
+  $$('#agPerfis [data-perfil-tirar]').forEach(b => b.onclick = () => { ps.splice(+b.dataset.perfilTirar, 1); salvarPrefs(); desenharPerfis(); conferirAgendar(); });
+  const add = () => {
+    const u = usuarioIg($('#agPerfilNovo').value);
+    if (!/^[a-z0-9._]{1,30}$/.test(u)) return aviso('Escreva o nome do perfil do Instagram, ex.: @coroinhassjoilha', true);
+    if (!ps.some(p => p.u === u)) ps.push({ u, modo: '' });
+    salvarPrefs(); desenharPerfis(); conferirAgendar();
+  };
+  $('#agPerfilAdd').onclick = add;
+  $('#agPerfilNovo').onkeydown = e => { if (e.key === 'Enter') add(); };
 }
 
 function redesAg() { return $$('#agCorpo [data-ag-rede]').filter(x => x.checked).map(x => x.dataset.agRede); }
@@ -142,6 +183,15 @@ function problemasAg(a, redes) {
   if ((redes.includes('instagram') || redes.includes('facebook')) && t.legenda.length > 2200) ruim.push(`legenda com ${t.legenda.length} caracteres (o Instagram aceita 2.200)`);
   const nh = (t.legenda.match(/#[\p{L}\p{N}_]+/gu) || []).length;
   if (redes.includes('instagram') && nh > 30) ruim.push(`Instagram: ${nh} hashtags (máx. 30)`);
+  if (redes.includes('instagram')) {
+    const pf = perfisAg();
+    if (pf.colaboradores.length > 3) ruim.push(`Instagram: ${pf.colaboradores.length} colaboradores (máx. 3)`);
+    const na = new Set((t.legenda.match(/@[A-Za-z0-9._]+/g) || []).map(x => x.slice(1).toLowerCase()));
+    pf.mencoes.forEach(u => na.add(u));
+    if (na.size > 20) ruim.push(`Instagram: ${na.size} @ na legenda (máx. 20)`);
+    const n = pf.mencoes.length + pf.marcarIg.length + pf.colaboradores.length;
+    if (n) obs.push(`👥 ${n} ${n > 1 ? 'perfis' : 'perfil'} no Instagram`);
+  }
   const q = a.quando, min = (q - Date.now()) / 60000;
   if (isNaN(q)) ruim.push('data e hora inválidas');
   else if (min < 1) obs.push('horário já passou: publica assim que confirmar');
@@ -152,6 +202,7 @@ function problemasAg(a, redes) {
 }
 function conferirAgendar() {
   const redes = redesAg(); let algumRuim = false;
+  if ($('#agPerfis')) $('#agPerfis').hidden = !redes.includes('instagram');
   AG.forEach((a, k) => {
     const { ruim, obs } = problemasAg(a, redes); if (ruim.length) algumRuim = true;
     $(`[data-ag-conf="${k}"]`).innerHTML = ruim.map(x => `<div class="as-ruim">⚠ ${esc(x)}</div>`).join('') + (obs.length ? obs.filter(x => x.startsWith('não vai')).map(x => `<div class="as-aviso-ag">↷ ${esc(x)}</div>`).join('') + `<small class="cinza">${obs.filter(x => !x.startsWith('não vai')).map(esc).join(' · ')}</small>` : '') || '✓';
@@ -169,6 +220,7 @@ async function confirmarAgendar() {
       await pedir('publicarAgendar', {
         corte: c.arquivo, quando: a.quando.toISOString(), redes: redesItem, lote: typeof nomeLote === 'function' ? nomeLote() : '',
         capaMs: Math.round(((c.cp?.t ?? Math.min(6, ((c.fim ?? 18) - (c.ini ?? 0)) / 3))) * 1000), ...t,
+        ...(redesItem.includes('instagram') ? perfisAg() : {}),
       });
       ok++;
     } catch (e) { erros.push(`#${a.i + 1}: ${e.message}`); }

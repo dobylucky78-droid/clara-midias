@@ -3,7 +3,7 @@
 ; - Os acessos (cifrados) e os números coletados ficam em %LOCALAPPDATA%\ClaraMidias e não são apagados ao desinstalar nem ao atualizar.
 
 #define Nome "Clara Mídias"
-#define Versao "1.0.4"
+#define Versao "1.0.5"
 #define Editor "Paróquia São José Operário — PASCOM"
 #define Exe "ClaraMidias.exe"
 

@@ -306,6 +306,10 @@ namespace ClaraMidias
                             Quando = quando.Kind == DateTimeKind.Utc ? quando.ToLocalTime() : quando, Lote = S(m, "lote"),
                             CapaMs = m["capaMs"] is JsonNode cm ? (int?)cm.GetValue<double>() : null,
                         };
+                        // (26/12/2026) 👥 perfis no Instagram
+                        System.Collections.Generic.List<string> Us(string k) => Meta.Usuarios((m[k] as JsonArray ?? new JsonArray()).Select(x => (string)x));
+                        p.Mencoes = Us("mencoes"); p.MarcarIg = Us("marcarIg"); p.Colaboradores = Us("colaboradores");
+                        if (p.Colaboradores.Count > 3) throw new ErroUsuario("o Instagram aceita até 3 colaboradores por post");
                         var redes = (m["redes"]?.AsArray() ?? new JsonArray()).Select(x => (string)x).ToList();
                         return Publicador.Adicionar(p, redes);
                     }

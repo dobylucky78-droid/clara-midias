@@ -43,6 +43,10 @@ namespace ClaraMidias
         public bool ParaCriancas { get; set; }             // (23/12/2026) 🧸 vídeo da área Infantil: YouTube "feito para crianças"
         public string Infantil { get; set; }               // id do pedido do Clara Studio (Studio/Infantil na nuvem)
         public Dictionary<string, EstadoRede> Redes { get; set; } = new();
+        // (26/12/2026) 👥 perfis no Instagram (sem o @): na legenda, marcados no vídeo (só perfil público) e colaboradores (até 3, a pessoa aceita o convite)
+        public List<string> Mencoes { get; set; }
+        public List<string> MarcarIg { get; set; }
+        public List<string> Colaboradores { get; set; }
     }
 
     static class Publicador
@@ -225,9 +229,9 @@ namespace ClaraMidias
                             break;
                         }
                         Marcar(p, rede, "publicando");
-                        var (id, link) = Simular ? await Fingir("ig") : await Meta.PublicarReelInstagram(p, r.Extra, extra => { r.Extra = extra; Guardar(); }, p.CapaMs);
+                        var (id, link, aviso) = Simular ? Com(await Fingir("ig")) : await Meta.PublicarReelInstagram(p, r.Extra, extra => { r.Extra = extra; Guardar(); }, p.CapaMs);
                         r.Extra = null;
-                        r.Id = id; r.Link = link;
+                        r.Id = id; r.Link = link; r.Aviso = aviso;
                         Marcar(p, rede, "publicado");
                         Notificar?.Invoke("Clara Mídias — publicado", "Instagram: " + (p.Titulo ?? p.Nome));
                         break;

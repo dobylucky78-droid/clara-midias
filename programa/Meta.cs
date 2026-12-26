@@ -392,21 +392,48 @@ namespace ClaraMidias
 
         // Instagram: cria o contêiner, envia o vídeo, espera o Instagram processar e publica. O id do contêiner é
         // guardado (guardar) para continuar de onde parou se o programa fechar no meio (o contêiner vale 24 h).
-        public static async Task<(string id, string link)> PublicarReelInstagram(Publicacao p, string conteiner, Action<string> guardar, int? capaMs)
+        // (26/12/2026) 👥 perfis no Instagram: nome de usuário sem o @, minúsculo, só letras/números/ponto/sublinhado
+        public static List<string> Usuarios(IEnumerable<string> l) => (l ?? Enumerable.Empty<string>())
+            .Select(u => (u ?? "").Trim().TrimStart('@').ToLowerInvariant())
+            .Where(u => System.Text.RegularExpressions.Regex.IsMatch(u, @"^[a-z0-9._]{1,30}$")).Distinct().ToList();
+        // legenda do Instagram + "@perfil" de quem ainda não aparece no texto (o Instagram aceita até 20 @ por post)
+        static string LegendaInstagram(string legenda, IEnumerable<string> mencoes)
+        {
+            legenda ??= "";
+            var ja = System.Text.RegularExpressions.Regex.Matches(legenda, @"@([A-Za-z0-9._]+)").Select(x => x.Groups[1].Value.ToLowerInvariant()).ToList();
+            var novos = Usuarios(mencoes).Where(u => !ja.Contains(u)).Take(Math.Max(0, 20 - ja.Count)).ToList();
+            return novos.Count == 0 ? legenda : legenda.TrimEnd() + (legenda.Trim() == "" ? "" : "\n\n") + string.Join(" ", novos.Select(u => "@" + u));
+        }
+
+        public static async Task<(string id, string link, string aviso)> PublicarReelInstagram(Publicacao p, string conteiner, Action<string> guardar, int? capaMs)
         {
             var tok = Token; var ig = G("ig_id");
             if (ig == "") throw new ErroUsuario("a Página conectada não tem Instagram ligado");
-            string st = null;
+            string st = null, aviso = null;
             if (conteiner != null)
                 try { st = (string)(await Get(conteiner + "?fields=status_code", tok))?["status_code"]; } catch { st = null; }
             if (st is null or "ERROR" or "EXPIRED")
             {
+                var marcar = Usuarios(p.MarcarIg); var colab = Usuarios(p.Colaboradores).Take(3).ToList();
                 var campos = new Dictionary<string, string>
                 {
-                    ["media_type"] = "REELS", ["upload_type"] = "resumable", ["caption"] = p.Legenda ?? "", ["share_to_feed"] = "true",
+                    ["media_type"] = "REELS", ["upload_type"] = "resumable", ["caption"] = LegendaInstagram(p.Legenda, p.Mencoes), ["share_to_feed"] = "true",
                 };
                 if (capaMs != null) campos["thumb_offset"] = capaMs.Value.ToString(CultureInfo.InvariantCulture);
-                var c = await Post(ig + "/media", campos, tok);
+                if (marcar.Count > 0) campos["user_tags"] = new JsonArray(marcar.Select(u => (JsonNode)new JsonObject { ["username"] = u }).ToArray()).ToJsonString();
+                if (colab.Count > 0) campos["collaborators"] = new JsonArray(colab.Select(u => (JsonNode)JsonValue.Create(u)).ToArray()).ToJsonString();
+                JsonNode c;
+                try { c = await Post(ig + "/media", campos, tok); }
+                catch (ErroMeta e) when (e.Codigo != 190 && (marcar.Count > 0 || colab.Count > 0))
+                {
+                    // perfil privado, nome errado, marcação em Reel não aceita…: o post sai mesmo assim, com essas pessoas no @ da legenda
+                    Registro.Info("Instagram: marcação/colaboradores recusados (" + e.Message + "); vai sem eles");
+                    campos.Remove("user_tags"); campos.Remove("collaborators");
+                    campos["caption"] = LegendaInstagram(p.Legenda, (p.Mencoes ?? new List<string>()).Concat(marcar).Concat(colab));
+                    aviso = "o Instagram não aceitou " + (colab.Count > 0 ? "o convite de colaborador" + (marcar.Count > 0 ? " nem " : "") : "") + (marcar.Count > 0 ? "a marcação no vídeo" : "") +
+                        " (" + e.Message + ") — saiu com @" + string.Join(" @", marcar.Concat(colab)) + " na legenda";
+                    c = await Post(ig + "/media", campos, tok);
+                }
                 conteiner = (string)c?["id"] ?? throw new ErroUsuario("o Instagram não abriu o envio do Reel");
                 guardar(conteiner);
                 await Rupload($"https://rupload.facebook.com/ig-api-upload/{Versao}/{conteiner}", p.Corte, tok);
@@ -428,7 +455,8 @@ namespace ClaraMidias
             var mid = (string)pub?["id"] ?? throw new ErroUsuario("o Instagram não devolveu o post publicado");
             string link = null; try { link = (string)(await Get(mid + "?fields=permalink", tok))?["permalink"]; } catch { }
             Registro.Info("Instagram: Reel publicado " + mid);
-            return (mid, link ?? "https://www.instagram.com/" + G("ig_usuario"));
+            if (aviso == null && Usuarios(p.Colaboradores).Count > 0) aviso = "convite de colaborador enviado — o post aparece no perfil da pessoa quando ela aceitar no Instagram";
+            return (mid, link ?? "https://www.instagram.com/" + G("ig_usuario"), aviso);
         }
 
         static Dictionary<string, string> Parametros(string url)
