@@ -134,7 +134,14 @@ function agendar(n, ini, fim, H) {
   const horas = padrao.slice(0, porDia).map(j => j.hora).sort((a, b) => a - b);
   while (horas.length < porDia) horas.push(Math.min(22, (horas[horas.length - 1] || 9) + 3));
   const r = [], agora = Date.now() + 30 * 60e3;
-  for (const d of dias) for (const h of horas) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0); if (+t > agora) r.push(t); }
+  // (1.0.6) pedido de 26/12/2026: dois lotes (a Missa de 24/12 e a Homilia de 25/12) caíram nos mesmos horários.
+  // Os horários já ocupados na fila (por outros vídeos) ficam de fora: nada a menos de 2 h de um post que ainda vai sair.
+  const meus = new Set((typeof AS !== 'undefined' ? AS : []).map(c => c.arquivo));
+  const ocupados = (typeof FILA !== 'undefined' ? FILA : [])
+    .filter(p => !meus.has(p.corte) && Object.values(p.redes || {}).some(x => ['na fila', 'enviando', 'agendado', 'aguardando', 'publicando'].includes(x.estado)))
+    .map(p => +new Date(p.quando));
+  const livre = t => !ocupados.some(o => Math.abs(o - t) < 2 * 3600e3);
+  for (const d of dias) for (const h of horas) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0); if (+t > agora && livre(+t)) r.push(t); }
   return { quando: r.slice(0, n), porDia, cabe: r.length >= n, horas };
 }
 

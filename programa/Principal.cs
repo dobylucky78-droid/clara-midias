@@ -177,6 +177,7 @@ namespace ClaraMidias
                 retorno = TikTok.Retorno,
                 coletado = Dados.Tt?.Coletado,
             },
+            r2 = new { configurado = R2.Configurado, bucket = R2.Bucket, publico = R2.Publico },   // (1.0.6) vídeos longos do Instagram
             agenda = new
             {
                 fonte = Program.Demo ? null : Agenda.FonteDisponivel,
@@ -187,7 +188,7 @@ namespace ClaraMidias
 
         // (1.0.0) no modo Cliente nada fala com as redes: coleta, publicação, comentários e conexões ficam só no Master
         static readonly string[] SoMaster = { "metaSegredo", "metaConectar", "metaConfigPublicar", "metaEscolher", "metaColetar", "acompanhar", "comentariosLer",
-            "publicarAgendar", "publicarCancelar", "publicarAgora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar" };
+            "publicarAgendar", "publicarCancelar", "publicarAgora", "publicarMudarHora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar", "r2Definir", "r2Tirar" };
 
         async Task<object> Tratar(string tipo, JsonNode m)
         {
@@ -216,6 +217,8 @@ namespace ClaraMidias
                 case "metaConfigPublicar": Meta.DefinirConfigPublicar(S(m, "id")); return Estado();
                 case "metaEscolher": Meta.Escolher(S(m, "id")); return Estado();
                 case "metaDesconectar": await Meta.Desconectar(); return Estado();
+                case "r2Definir": await R2.Definir(S(m, "chave"), S(m, "segredo"), S(m, "conta"), S(m, "bucket"), S(m, "publico")); return Estado();
+                case "r2Tirar": R2.Tirar(); return Estado();
                 case "metaColetar":
                     {
                         if (coletando) throw new ErroUsuario("já está coletando — espere terminar");
@@ -316,6 +319,13 @@ namespace ClaraMidias
                 case "publicarCancelar": await Publicador.Cancelar(S(m, "id"), S(m, "rede")); return Publicador.Lista();
                 case "publicarAgora": Publicador.Agora(S(m, "id"), S(m, "rede")); return Publicador.Lista();
                 case "publicarRemover": Publicador.Remover(S(m, "id")); return Publicador.Lista();
+                case "publicarMudarHora":   // (1.0.6)
+                    {
+                        if (!DateTime.TryParse(S(m, "quando"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var q))
+                            throw new ErroUsuario("data e hora inválidas");
+                        var aviso = await Publicador.MudarHora(S(m, "id"), q.Kind == DateTimeKind.Utc ? q.ToLocalTime() : q);
+                        return new { fila = Publicador.Lista(), aviso };
+                    }
 
                 case "assistenteLotes": return Assistente.ListaLotes();   // (0.1.9) lotes salvos, para consultar depois
                 case "assistenteAbrirLote": return Assistente.AbrirLote(S(m, "json"));

@@ -325,6 +325,34 @@
       </div>
 
       <div class="cartao">
+        <h2><span class="bola ig"></span> Vídeos longos no Instagram (Cloudflare R2)</h2>
+        <p id="r2Status" class="status"></p>
+        <p class="cinza">Desde nov/2026 o Instagram só aceita pelo envio direto Reels de até ~35 segundos. Com o R2, o Clara Mídias deixa o vídeo
+          num endereço público por alguns minutos, o Instagram baixa de lá e o arquivo é apagado logo em seguida.</p>
+        <ol class="passos">
+          <li id="r2Passo1">
+            <b>Chave do R2</b> — no painel da Cloudflare: Storage &amp; databases › R2 › <i>Manage API tokens</i> › <i>Create API token</i>,
+            permissão <b>Object Read &amp; Write</b> só no bucket <code id="r2BucketNome">clara-midias-temp</code>. Cole o <i>Access Key ID</i> e o
+            <i>Secret Access Key</i>; ficam cifrados só neste computador. O programa confere na hora (sobe e apaga um arquivinho de teste).
+            <div class="botoes">
+              <input type="text" id="r2Chave" autocomplete="off" placeholder="Access Key ID (32)" style="flex:1;min-width:160px">
+              <input type="password" id="r2Segredo" autocomplete="off" placeholder="Secret Access Key (64)" style="flex:1;min-width:160px">
+              <button type="button" id="r2Salvar">Guardar e conferir</button>
+              <button type="button" id="r2Tirar" class="perigo" hidden>Tirar</button>
+            </div>
+            <details style="margin-top:.4em"><summary class="cinza">Outra conta ou outro bucket</summary>
+              <div class="botoes">
+                <input type="text" id="r2Conta" autocomplete="off" placeholder="ID da conta ou endpoint S3" style="flex:1;min-width:160px">
+                <input type="text" id="r2Bucket" autocomplete="off" placeholder="bucket" style="flex:1;min-width:120px">
+                <input type="text" id="r2Publico" autocomplete="off" placeholder="endereço público (https://pub-….r2.dev)" style="flex:2;min-width:200px">
+              </div>
+              <p class="cinza">Vazio = os da paróquia. O bucket precisa do acesso público <i>r2.dev</i> ligado.</p>
+            </details>
+          </li>
+        </ol>
+      </div>
+
+      <div class="cartao">
         <h2><span class="bola tt"></span> TikTok</h2>
         <p id="ttStatus" class="status"></p>
         <ol class="passos">

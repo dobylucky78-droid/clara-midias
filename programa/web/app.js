@@ -285,6 +285,7 @@ function desenharConexoes() {
   $('#ytDesconectar').hidden = !y.conectado || EST.demo;
   $('#ytCast').disabled = $('#ytArquivo').disabled = !!EST.demo;
   desenharConexoesMeta();
+  desenharConexoesR2();
   desenharConexoesTt();
   desenharAgenda();
 }
@@ -322,6 +323,30 @@ function desenharConexoesMeta() {
   sel.hidden = !(m.conectado && (m.paginas || []).length > 1);
   sel.innerHTML = (m.paginas || []).map(p => `<option value="${esc(p.id)}"${p.nome === m.pagina ? ' selected' : ''}>${esc(p.nome)}</option>`).join('');
 }
+// (1.0.6) R2: endereço temporário para os Reels longos do Instagram
+function desenharConexoesR2() {
+  const r = EST?.r2 || {};
+  const st = $('#r2Status');
+  if (r.configurado) { st.textContent = '● Pronto: os Reels do Instagram vão pelo R2 (bucket ' + r.bucket + ')'; st.className = 'status ok'; }
+  else { st.textContent = '○ Sem o R2: só Reels de até ~35 s passam no Instagram'; st.className = 'status falta'; }
+  $('#r2Passo1').classList.toggle('feito', !!r.configurado);
+  $('#r2Chave').placeholder = r.configurado ? 'guardada (cole de novo só se trocar)' : 'Access Key ID (32)';
+  $('#r2Segredo').placeholder = r.configurado ? 'guardado' : 'Secret Access Key (64)';
+  $('#r2Tirar').hidden = !r.configurado;
+  if (r.bucket) $('#r2BucketNome').textContent = r.bucket;
+}
+$('#r2Salvar').onclick = async () => {
+  try {
+    EST = await trabalhar('Conferindo as chaves no R2…', () => pedir('r2Definir', { chave: $('#r2Chave').value, segredo: $('#r2Segredo').value, conta: $('#r2Conta').value, bucket: $('#r2Bucket').value, publico: $('#r2Publico').value }));
+    $('#r2Chave').value = ''; $('#r2Segredo').value = ''; desenharConexoesR2();
+    aviso('R2 conferido: os próximos Reels do Instagram vão inteiros.');
+  } catch (e) { aviso(e.message, true); }
+};
+$('#r2Tirar').onclick = async () => {
+  if (!confirm('Tirar as chaves do R2?\n\nSem elas, o Instagram só aceita Reels de até ~35 segundos.')) return;
+  try { EST = await pedir('r2Tirar'); desenharConexoesR2(); aviso('Chaves do R2 retiradas.'); } catch (e) { aviso(e.message, true); }
+};
+
 $('#metaSalvarSegredo').onclick = async () => {
   try { EST = await pedir('metaSegredo', { segredo: $('#metaSegredo').value }); $('#metaSegredo').value = ''; desenharConexoesMeta(); aviso('Chave guardada (cifrada neste computador). Agora conecte.'); }
   catch (e) { aviso(e.message, true); }

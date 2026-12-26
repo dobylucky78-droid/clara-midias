@@ -138,6 +138,38 @@ namespace ClaraMidias
             Registro.Info($"publicação cancelada: {p.Nome} ({rede})");
         }
 
+        // (1.0.6) pedido de 26/12/2026: mudar a hora de um post que ainda não saiu. YouTube e Facebook mudam na própria
+        // rede (o vídeo já está lá esperando); o Instagram sai daqui, então basta a hora nova. Devolve os avisos (rede que não aceitou).
+        public static async Task<string> MudarHora(string id, DateTime nova)
+        {
+            var p = Lista().FirstOrDefault(x => x.Id == id) ?? throw new ErroUsuario("publicação não encontrada");
+            if (nova - DateTime.Now < TimeSpan.FromMinutes(20)) throw new ErroUsuario("escolha uma hora pelo menos 20 minutos à frente (o YouTube e o Facebook pedem antecedência)");
+            if (p.Redes.Values.Any(r => r.Estado is "enviando" or "publicando")) throw new ErroUsuario("está sendo enviado agora — espere terminar");
+            if (!p.Redes.Values.Any(r => r.Estado is "na fila" or "agendado" or "aguardando" or "atrasado")) throw new ErroUsuario("este post já saiu (ou foi cancelado) em todas as redes");
+            var avisos = new List<string>();
+            foreach (var (rede, r) in p.Redes)
+            {
+                if (r.Estado != "agendado" || r.Id == null || Simular) continue;
+                try
+                {
+                    if (rede == "youtube") await YouTube.MudarHora(r.Id, nova);
+                    else if (rede == "facebook") await Meta.MudarHora(r.Id, nova);
+                }
+                catch (Exception e)
+                {
+                    if (e is not ErroUsuario) Registro.Erro($"mudar a hora {p.Nome} ({rede})", e);
+                    avisos.Add($"{NomeRede(rede)}: não aceitou a hora nova ({e.Message}) — continua para {p.Quando:dd/MM HH:mm}");
+                }
+            }
+            if (avisos.Count == p.Redes.Values.Count(r => r.Estado == "agendado") && avisos.Count > 0 && !p.Redes.Values.Any(r => r.Estado is "na fila" or "aguardando" or "atrasado"))
+                throw new ErroUsuario(string.Join(" · ", avisos));
+            var antes = p.Quando;
+            lock (trava) { p.Quando = nova; foreach (var r in p.Redes.Values) if (r.Estado == "atrasado") { r.Estado = "aguardando"; r.Erro = null; } }
+            Guardar();
+            Registro.Info($"publicação {p.Nome}: hora mudada de {antes:dd/MM HH:mm} para {nova:dd/MM HH:mm}" + (avisos.Count > 0 ? " — " + string.Join(" · ", avisos) : ""));
+            return avisos.Count > 0 ? string.Join("\n", avisos) : null;
+        }
+
         public static void Remover(string id)
         {
             lock (trava)

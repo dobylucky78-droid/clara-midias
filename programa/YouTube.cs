@@ -277,6 +277,29 @@ namespace ClaraMidias
             return true;
         }
 
+        // (1.0.6) muda a hora de um vídeo agendado (privado + publishAt). O "status" vai inteiro de volta, só com a hora
+        // nova: o que não for mandado o YouTube volta ao padrão.
+        public static async Task MudarHora(string id, DateTime nova)
+        {
+            var v = await Chamar(Api + "videos?part=status&id=" + Uri.EscapeDataString(id));
+            var st = v?["items"]?[0]?["status"]?.AsObject() ?? throw new ErroUsuario("o vídeo não está mais no YouTube");
+            if ((string)st["privacyStatus"] != "private" || st["publishAt"] == null) throw new ErroUsuario("o vídeo já saiu no YouTube");
+            var novo = new JsonObject
+            {
+                ["privacyStatus"] = "private",
+                ["publishAt"] = nova.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", ci),
+            };
+            foreach (var k in new[] { "embeddable", "license", "publicStatsViewable", "selfDeclaredMadeForKids", "containsSyntheticMedia" })
+                if (st[k] != null) novo[k] = st[k].DeepClone();
+            if (novo["selfDeclaredMadeForKids"] == null && st["madeForKids"] != null) novo["selfDeclaredMadeForKids"] = st["madeForKids"].DeepClone();
+            var corpo = new JsonObject { ["id"] = id, ["status"] = novo };
+            var req = new HttpRequestMessage(HttpMethod.Put, Api + "videos?part=status") { Content = new StringContent(corpo.ToJsonString(), Encoding.UTF8, "application/json") };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await Acesso());
+            var r = await http.SendAsync(req);
+            if (!r.IsSuccessStatusCode) throw new ErroUsuario(Explicar(await r.Content.ReadAsStringAsync(), (int)r.StatusCode, false, "videos.update"));
+            Registro.Info($"YouTube: vídeo {id} reagendado para {nova:dd/MM HH:mm}");
+        }
+
         // tira um vídeo agendado (ainda não publicado) — usado só ao cancelar um agendamento
         public static async Task ApagarVideo(string id)
         {

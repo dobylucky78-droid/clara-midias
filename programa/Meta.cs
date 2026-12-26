@@ -381,6 +381,13 @@ namespace ClaraMidias
             return (vid, "https://www.facebook.com/reel/" + vid, aviso);
         }
 
+        // (1.0.6) muda a hora de um Reel agendado (o vídeo já está no Facebook, esperando)
+        public static async Task MudarHora(string id, DateTime nova)
+        {
+            await Post(Uri.EscapeDataString(id), new() { ["scheduled_publish_time"] = new DateTimeOffset(nova).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) }, Token);
+            Registro.Info($"Facebook: Reel {id} reagendado para {nova:dd/MM HH:mm}");
+        }
+
         public static async Task ApagarVideo(string id)
         {
             var tok = Token;
@@ -410,6 +417,8 @@ namespace ClaraMidias
             var tok = Token; var ig = G("ig_id");
             if (ig == "") throw new ErroUsuario("a Página conectada não tem Instagram ligado");
             string st = null, aviso = null;
+            // (1.0.6) com o R2 configurado, o Instagram baixa o vídeo de lá (video_url) — o envio direto recusa Reels acima de ~35 s
+            var nomeR2 = "ig-" + p.Id + ".mp4";
             if (conteiner != null)
                 try { st = (string)(await Get(conteiner + "?fields=status_code", tok))?["status_code"]; } catch { st = null; }
             if (st is null or "ERROR" or "EXPIRED")
@@ -417,8 +426,10 @@ namespace ClaraMidias
                 var marcar = Usuarios(p.MarcarIg); var colab = Usuarios(p.Colaboradores).Take(3).ToList();
                 var campos = new Dictionary<string, string>
                 {
-                    ["media_type"] = "REELS", ["upload_type"] = "resumable", ["caption"] = LegendaInstagram(p.Legenda, p.Mencoes), ["share_to_feed"] = "true",
+                    ["media_type"] = "REELS", ["caption"] = LegendaInstagram(p.Legenda, p.Mencoes), ["share_to_feed"] = "true",
                 };
+                if (R2.Configurado) campos["video_url"] = await R2.Enviar(p.Corte, nomeR2);
+                else campos["upload_type"] = "resumable";
                 if (capaMs != null) campos["thumb_offset"] = capaMs.Value.ToString(CultureInfo.InvariantCulture);
                 if (marcar.Count > 0) campos["user_tags"] = new JsonArray(marcar.Select(u => (JsonNode)new JsonObject { ["username"] = u }).ToArray()).ToJsonString();
                 if (colab.Count > 0) campos["collaborators"] = new JsonArray(colab.Select(u => (JsonNode)JsonValue.Create(u)).ToArray()).ToJsonString();
@@ -436,14 +447,25 @@ namespace ClaraMidias
                 }
                 conteiner = (string)c?["id"] ?? throw new ErroUsuario("o Instagram não abriu o envio do Reel");
                 guardar(conteiner);
-                await Rupload($"https://rupload.facebook.com/ig-api-upload/{Versao}/{conteiner}", p.Corte, tok);
+                if (!campos.ContainsKey("video_url"))
+                    try { await Rupload($"https://rupload.facebook.com/ig-api-upload/{Versao}/{conteiner}", p.Corte, tok); }
+                    catch (ErroMeta e) when (e.Message.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase) || e.Message.Contains("Request processing failed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        guardar(null);
+                        throw new ErroUsuario("o Instagram recusou o envio direto do vídeo (desde nov/2026 ele só aceita assim Reels de até ~35 s) — configure o R2 em Conexões para mandar vídeos longos");
+                    }
                 st = "IN_PROGRESS";
             }
-            for (int i = 0; st is "IN_PROGRESS" && i < 40; i++)   // até ~10 min
+            // (1.0.6) 26/12/2026: um Reel de 96 MB levou mais de 10 min para processar — espera até ~30 min e, se ainda
+            // estiver processando, guarda o contêiner para a próxima tentativa continuar dele (sem mandar o vídeo de novo)
+            for (int i = 0; st is "IN_PROGRESS" && i < 120; i++)
             {
                 await Task.Delay(15000);
-                st = (string)(await Get(conteiner + "?fields=status_code,status", tok))?["status_code"];
+                try { st = (string)(await Get(conteiner + "?fields=status_code,status", tok))?["status_code"]; } catch (HttpRequestException) { }
             }
+            // o Instagram já tem o vídeo (ou desistiu dele): o arquivo do R2 não serve mais
+            if (st != "IN_PROGRESS" && R2.Configurado) await R2.Apagar(nomeR2);
+            if (st == "IN_PROGRESS") throw new ErroUsuario("o Instagram ainda está processando o vídeo — use Tentar de novo daqui a pouco (continua do mesmo envio)");
             if (st == "PUBLISHED") throw new ErroUsuario("este Reel já tinha sido publicado (confira no Instagram)");
             if (st != "FINISHED")
             {

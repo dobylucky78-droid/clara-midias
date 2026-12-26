@@ -20,6 +20,12 @@ async function carregarFila() {
 
 // (26/12/2026) quem entra no post do Instagram
 const perfisFila = p => { const l = [...(p.mencoes || []).map(u => '@' + u), ...(p.marcarIg || []).map(u => '🏷 @' + u), ...(p.colaboradores || []).map(u => '🤝 @' + u)]; return l.length ? ' · 👥 ' + esc(l.join(' ')) : ''; };
+// (1.0.6) outro post que ainda vai sair a menos de 2 h deste: aviso no cartão
+const vivo = p => Object.values(p.redes || {}).some(r => ['na fila', 'enviando', 'agendado', 'aguardando', 'publicando'].includes(r.estado));
+function pertoDe(p) {
+  const t = new Date(p.quando), l = FILA.filter(x => x.id !== p.id && vivo(x) && Math.abs(new Date(x.quando) - t) < 2 * 3600e3);
+  return l.length ? `<span class="as-ruim">⚠ ${l.length > 1 ? l.length + ' posts' : 'outro post'} a menos de 2 h deste (${l.map(x => fmtDH(x.quando)).join(', ')})</span> ` : '';
+}
 function desenharFila() {
   const probl = FILA.filter(p => Object.values(p.redes).some(r => r.estado === 'erro' || r.estado === 'atrasado')).length;
   $('#filaN').textContent = probl; $('#filaN').hidden = !probl;
@@ -44,6 +50,8 @@ function desenharFila() {
           ${r.erro ? `<span class="as-ruim">${esc(r.erro)}</span>` : ''}${r.aviso ? `<span class="cinza">· ${esc(r.aviso)}</span>` : ''}
           <span class="fila-bts">${bts.join(' ')}</span></div>`;
       }).join('')}
+      ${vivas.includes(p) && Object.values(p.redes).some(r => ['na fila', 'agendado', 'aguardando', 'atrasado'].includes(r.estado)) && !Object.values(p.redes).some(r => ['enviando', 'publicando'].includes(r.estado))
+        ? `<div class="fila-bts" data-fila-hora-caixa="${p.id}">${pertoDe(p)}<button type="button" class="as-copiar" data-fila-hora="${p.id}">🕒 Mudar a hora</button></div>` : ''}
       ${vivas.includes(p) ? '' : `<div class="fila-bts"><button type="button" class="as-copiar" data-fila-tirar="${p.id}">Tirar da lista</button></div>`}
     </div>`;
   $('#filaLista').innerHTML = (vivas.length ? vivas.map(cartao).join('') : `<div class="vazio"><p class="grande">📤</p><p>Nada agendado.</p>
@@ -61,6 +69,27 @@ function desenharFila() {
       : `Cancelar a publicação no ${NOME_R[b.dataset.rede]}?`;
     if (!confirm(msg)) return;
     try { FILA = await pedir('publicarCancelar', { id: b.dataset.filaCancelar, rede: b.dataset.rede }); desenharFila(); aviso('Cancelado.'); } catch (e) { aviso(e.message, true); }
+  });
+  // (1.0.6) 🕒 mudar a hora de um post que ainda não saiu (YouTube e Facebook mudam na própria rede)
+  $$('#filaLista [data-fila-hora]').forEach(b => b.onclick = () => {
+    const p = FILA.find(x => x.id === b.dataset.filaHora); if (!p) return;
+    const d = new Date(p.quando), loc = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+    const cx = b.parentElement;
+    cx.innerHTML = `<input type="datetime-local" value="${loc}" style="width:auto"> <button type="button" class="pri">Salvar a hora</button> <button type="button" class="as-copiar">Desistir</button>`;
+    const [inp, ok, nao] = [cx.querySelector('input'), ...cx.querySelectorAll('button')];
+    nao.onclick = desenharFila;
+    ok.onclick = async () => {
+      const nova = new Date(inp.value); if (isNaN(nova)) return aviso('Escolha a data e a hora.', true);
+      const perto = FILA.filter(x => x.id !== p.id && vivo(x) && Math.abs(new Date(x.quando) - nova) < 2 * 3600e3);
+      if (perto.length && !confirm(`Já tem post perto dessa hora:\n${perto.map(x => '• ' + fmtDH(x.quando) + ' — ' + (x.titulo || x.nome)).join('\n')}\n\nMudar mesmo assim?`)) return;
+      ok.disabled = true; ok.textContent = 'Mudando…';
+      try {
+        const r = await pedir('publicarMudarHora', { id: p.id, quando: nova.toISOString() });
+        FILA = r.fila; desenharFila();
+        aviso(r.aviso ? '⚠ ' + r.aviso : `🕒 Hora mudada para ${fmtDH(nova)}.`, !!r.aviso);
+      } catch (e) { ok.disabled = false; ok.textContent = 'Salvar a hora'; aviso(e.message, true); }
+    };
+    inp.focus();
   });
   $$('#filaLista [data-fila-tirar]').forEach(b => b.onclick = async () => { try { FILA = await pedir('publicarRemover', { id: b.dataset.filaTirar }); desenharFila(); } catch (e) { aviso(e.message, true); } });
 }
