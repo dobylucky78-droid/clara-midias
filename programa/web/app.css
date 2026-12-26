@@ -63,7 +63,7 @@ main { padding: 18px 22px 40px; max-width: 1500px; margin: 0 auto; }
 .rede.sel { border-color: var(--yt); background: #2a1e2a; }
 .rede small { color: var(--cinza); margin-left: 4px; }
 .bola { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: 0; }
-.bola.yt { background: var(--yt); } .bola.fb { background: var(--fb); } .bola.ig { background: var(--ig); }
+.bola.yt { background: var(--yt); } .bola.fb { background: var(--fb); } .bola.ig { background: var(--ig); } .bola.tt { background: linear-gradient(135deg, #25f4ee 0 45%, #111 45% 55%, #fe2c55 55%); }
 .canal { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .canal img { width: 56px; height: 56px; border-radius: 50%; background: var(--painel2); }
 .obs { background: #3a2a1a; border: 1px solid #6a4a22; padding: 10px 14px; border-radius: 8px; color: #ffd9a8; }

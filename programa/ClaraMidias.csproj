@@ -18,7 +18,7 @@
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <RootNamespace>ClaraMidias</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <Product>Clara Mídias</Product>
     <Description>Clara Mídias — métricas e inteligência das redes sociais da paróquia (série MiguelAngelus)</Description>
     <Copyright>Copyright (c) 2026 Marcio Aurelio Rios Martins — licença MIT</Copyright>

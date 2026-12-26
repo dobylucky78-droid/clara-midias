@@ -140,19 +140,21 @@ namespace ClaraMidias
         // ------------------------------------------------------------------ Facebook e Instagram
         public static DadosMeta Fb { get; private set; }
         public static DadosMeta Ig { get; private set; }
+        public static DadosMeta Tt { get; private set; }   // (25/12/2026) TikTok, no mesmo formato
+        public static DadosMeta DaRede(string rede) => rede == "facebook" ? Fb : rede == "instagram" ? Ig : rede == "tiktok" ? Tt : null;
         static string ArqMeta(string rede) => Path.Combine(Program.PastaDados, rede + ".json");
         static string HistMeta(string rede) => Path.Combine(Program.PastaDados, "historico-" + rede + ".jsonl");
 
         public static void CarregarMeta()
         {
-            foreach (var rede in new[] { "facebook", "instagram" })
-                try { if (File.Exists(ArqMeta(rede))) { var d = JsonSerializer.Deserialize<DadosMeta>(File.ReadAllText(ArqMeta(rede))); if (rede == "facebook") Fb = d; else Ig = d; } }
+            foreach (var rede in new[] { "facebook", "instagram", "tiktok" })
+                try { if (File.Exists(ArqMeta(rede))) { var d = JsonSerializer.Deserialize<DadosMeta>(File.ReadAllText(ArqMeta(rede))); if (rede == "facebook") Fb = d; else if (rede == "tiktok") Tt = d; else Ig = d; } }
                 catch (Exception e) { Registro.Erro("ler " + rede + ".json", e); }
         }
 
         public static void SalvarMeta(DadosMeta d)
         {
-            if (d.Rede == "facebook") Fb = d; else Ig = d;
+            if (d.Rede == "facebook") Fb = d; else if (d.Rede == "tiktok") Tt = d; else Ig = d;
             Vitrine.Agendar();
             var arq = ArqMeta(d.Rede);
             File.WriteAllText(arq + ".novo", JsonSerializer.Serialize(d, js));
@@ -269,7 +271,7 @@ namespace ClaraMidias
             try
             {
                 IEnumerable<(string id, DateTime pub)> posts = rede == "youtube" ? (Yt?.Videos.Select(v => (v.Id, v.Publicado)) ?? Enumerable.Empty<(string, DateTime)>())
-                    : ((rede == "facebook" ? Fb : Ig)?.Posts.Select(p => (p.Id, p.Publicado)) ?? Enumerable.Empty<(string, DateTime)>());
+                    : (DaRede(rede)?.Posts.Select(p => (p.Id, p.Publicado)) ?? Enumerable.Empty<(string, DateTime)>());
                 var hist = LerHistorico(rede == "youtube" ? Historico : HistMeta(rede));
                 foreach (var (id, pub) in posts)
                 {
@@ -299,6 +301,13 @@ namespace ClaraMidias
             }
             catch (Exception e) { Registro.Erro("marcos " + rede, e); }
             return r;
+        }
+
+        // (25/12/2026) TikTok desconectado: apaga o que veio dele
+        public static void ApagarTikTok()
+        {
+            Tt = null; Vitrine.Agendar();
+            foreach (var a in new[] { ArqMeta("tiktok"), HistMeta("tiktok") }) try { File.Delete(a); } catch { }
         }
 
         public static void ApagarMeta()

@@ -921,7 +921,7 @@ namespace ClaraMidias
         public static Task<string> Abrir(Form dono, CoreWebView2Environment ambiente, string url, string retorno)
         {
             var tcs = new TaskCompletionSource<string>();
-            var f = new Form { Text = "Entrar no Facebook — Clara Mídias", StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(620, 760), MinimizeBox = false, ShowInTaskbar = false, Icon = dono.Icon };
+            var f = new Form { Text = (url.Contains("tiktok.com") ? "Entrar no TikTok" : "Entrar no Facebook") + " — Clara Mídias", StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(620, 760), MinimizeBox = false, ShowInTaskbar = false, Icon = dono.Icon };
             var wv = new WebView2 { Dock = DockStyle.Fill };
             f.Controls.Add(wv);
             void Ver(string u)

@@ -46,7 +46,7 @@ namespace ClaraMidias
         const string Sub = "Midias";
         // só estes arquivos entram (e só estes saem dele, no Cliente)
         static readonly string[] Arquivos = { "youtube.json", "facebook.json", "instagram.json", "stories.json",
-            "historico-youtube.jsonl", "historico-facebook.jsonl", "historico-instagram.jsonl" };
+            "historico-youtube.jsonl", "historico-facebook.jsonl", "historico-instagram.jsonl", "tiktok.json", "historico-tiktok.jsonl" };
         static string ArqInfo => Path.Combine(Program.PastaDados, "pacote-info.json");
         // só para testes: em vez da nuvem, uma pasta local (a cópia de teste nunca escreve na nuvem da paróquia)
         static string PastaTeste => Environment.GetEnvironmentVariable("MIDIAS_PACOTE_PASTA");

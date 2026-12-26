@@ -161,15 +161,16 @@ $('#btnAtualizar').onclick = async () => {
 
 // coleta todas as redes conectadas (YouTube, depois Facebook e Instagram)
 async function coletar(sozinho) {
-  const yt = EST?.yt?.conectado, mt = EST?.meta?.conectado;
-  if (!yt && !mt) { if (!sozinho) { aviso('Conecte uma rede primeiro (aba Conexões).', true); irPara('conexoes'); } return; }
+  const yt = EST?.yt?.conectado, mt = EST?.meta?.conectado, tt = EST?.tt?.conectado;
+  if (!yt && !mt && !tt) { if (!sozinho) { aviso('Conecte uma rede primeiro (aba Conexões).', true); irPara('conexoes'); } return; }
   if ($('#btnColetar').disabled) return;
   $('#btnColetar').disabled = true;
   const erros = [];
   try {
     await trabalhar('Coletando…', async () => {
       if (yt) { try { YT = await pedir('ytColetar'); } catch (e) { erros.push('YouTube: ' + e.message); } }
-      if (mt) { try { const r = await pedir('metaColetar'); META = { fb: r.fb, ig: r.ig }; erros.push(...(r.avisos || [])); } catch (e) { erros.push('Facebook/Instagram: ' + e.message); } }
+      if (mt) { try { const r = await pedir('metaColetar'); META = { ...META, fb: r.fb, ig: r.ig }; erros.push(...(r.avisos || [])); } catch (e) { erros.push('Facebook/Instagram: ' + e.message); } }
+      if (tt) { try { const r = await pedir('ttColetar'); META = { ...META, tt: r.tt }; } catch (e) { erros.push('TikTok: ' + e.message); } }
       if (EST?.agenda?.fonte) { try { AGENDA = await pedir('agendaLer'); MAPA_EV = null; } catch (e) { erros.push('Agenda: ' + e.message); } }
       try { COMENT = await pedir('comentariosLer'); } catch (e) { erros.push('Comentários: ' + e.message); }
     });
@@ -255,7 +256,7 @@ const entrarNuvem = async tipo => {
 $('#nvConectar').onclick = () => entrarNuvem('nuvemConectar');
 $('#nvArquivo').onclick = () => entrarNuvem('nuvemArquivoCliente');
 $('#nvDesconectar').onclick = async () => { if (!confirm('Desligar este computador da nuvem da paróquia?')) return; try { EST = await pedir('nuvemDesconectar'); desenharNuvem(); } catch (e) { aviso(e.message, true); } };
-function dadosRede(r = REDE) { return r === 'youtube' ? YT : r === 'facebook' ? META?.fb : META?.ig; }
+function dadosRede(r = REDE) { return r === 'youtube' ? YT : r === 'facebook' ? META?.fb : r === 'tiktok' ? META?.tt : META?.ig; }
 function mostrarQuando() { const d = dadosRede(); $('#quando').textContent = d?.coletado ? 'Coletado ' + haQuanto(d.coletado) : ''; }
 $('#btnColetar').onclick = () => coletar(false);
 
@@ -284,6 +285,7 @@ function desenharConexoes() {
   $('#ytDesconectar').hidden = !y.conectado || EST.demo;
   $('#ytCast').disabled = $('#ytArquivo').disabled = !!EST.demo;
   desenharConexoesMeta();
+  desenharConexoesTt();
   desenharAgenda();
 }
 $('#ytCast').onclick = async () => { try { EST = await pedir('ytUsarCast'); desenharConexoes(); aviso('ID do cliente copiado do MiguelAngelus Cast. Agora conecte com a conta do canal.'); } catch (e) { aviso(e.message, true); } };
@@ -337,10 +339,41 @@ $('#metaConectar').onclick = async () => {
     coletar(false);
   } catch (e) { aviso(e.message, true); EST = await pedir('estado').catch(() => EST); desenharConexoesMeta(); }
 };
-$('#metaPagina').onchange = async () => { try { EST = await pedir('metaEscolher', { id: $('#metaPagina').value }); META = { fb: null, ig: null }; desenharTudo(); coletar(false); } catch (e) { aviso(e.message, true); } };
+$('#metaPagina').onchange = async () => { try { EST = await pedir('metaEscolher', { id: $('#metaPagina').value }); META = { ...META, fb: null, ig: null }; desenharTudo(); coletar(false); } catch (e) { aviso(e.message, true); } };
 $('#metaDesconectar').onclick = async () => {
   if (!confirm('Desconectar o Facebook e o Instagram?\n\nO acesso do app é retirado e os números guardados neste computador são apagados. Para voltar, é só conectar de novo.')) return;
-  try { EST = await pedir('metaDesconectar'); META = { fb: null, ig: null }; desenharTudo(); aviso('Facebook e Instagram desconectados.'); } catch (e) { aviso(e.message, true); }
+  try { EST = await pedir('metaDesconectar'); META = { ...META, fb: null, ig: null }; desenharTudo(); aviso('Facebook e Instagram desconectados.'); } catch (e) { aviso(e.message, true); }
+};
+
+// ------------------------------------------------------------ (25/12/2026) TikTok
+function desenharConexoesTt() {
+  const t = EST?.tt || {}, st = $('#ttStatus'); if (!st) return;
+  if (t.conectado) { st.textContent = '● Conectado' + (t.conta ? ': ' + t.conta : ''); st.className = 'status ok'; }
+  else { st.textContent = '○ Não conectado'; st.className = 'status falta'; }
+  $('#ttPasso1').classList.toggle('feito', !!t.temApp);
+  $('#ttPasso2').classList.toggle('feito', !!t.conectado);
+  $('#ttChave').placeholder = t.temApp ? 'guardada (cole de novo só se trocar)' : 'Client key';
+  $('#ttSegredo').placeholder = t.temApp ? 'guardada' : 'Client secret';
+  $('#ttConectar').disabled = !t.temApp || EST.demo;
+  $('#ttConectar').textContent = t.conectado ? 'Conectar de novo' : 'Conectar o TikTok';
+  $('#ttDesconectar').hidden = !t.conectado;
+}
+$('#ttSalvar').onclick = async () => {
+  try { EST = await pedir('ttApp', { chave: $('#ttChave').value, segredo: $('#ttSegredo').value }); $('#ttChave').value = $('#ttSegredo').value = ''; desenharConexoesTt(); aviso('Chaves do TikTok guardadas (cifradas neste computador). Agora conecte.'); }
+  catch (e) { aviso(e.message, true); }
+};
+$('#ttAbrirPainel').onclick = () => pedir('abrir', { url: 'https://developers.tiktok.com/apps/' });
+$('#ttConectar').onclick = async () => {
+  try {
+    await trabalhar('Entre no TikTok na janela que abriu (com a conta da paróquia) e clique em Autorizar…', () => pedir('ttConectar'));
+    EST = await pedir('estado'); desenharConexoesTt();
+    aviso('TikTok conectado' + (EST.tt.conta ? ': ' + EST.tt.conta : '') + '.');
+    coletar(false);
+  } catch (e) { aviso(e.message, true); EST = await pedir('estado').catch(() => EST); desenharConexoesTt(); }
+};
+$('#ttDesconectar').onclick = async () => {
+  if (!confirm('Desconectar o TikTok?\n\nO acesso do app é retirado e os números do TikTok guardados neste computador são apagados. Para voltar, é só conectar de novo.')) return;
+  try { EST = await pedir('ttDesconectar'); META = { ...META, tt: null }; desenharTudo(); aviso('TikTok desconectado.'); } catch (e) { aviso(e.message, true); }
 };
 
 // ------------------------------------------------------------ painel
@@ -678,7 +711,7 @@ function desenharMetas() {
   el.querySelector('.metas-editar').onclick = abrirMetas;
 }
 function abrirMetas() {
-  const campos = ['youtube', 'facebook', 'instagram'].filter(rd => dadosRede(rd)).map(rd => {
+  const campos = ['youtube', 'facebook', 'instagram', 'tiktok'].filter(rd => dadosRede(rd)).map(rd => {
     const pas = resultadoMes(rd, -1), m = PREFS.metas?.[rd] || {};
     return `<fieldset><legend>${rd === 'youtube' ? 'YouTube' : NOME_REDE[rd]}</legend>${camposMeta(rd).map(([c, nome]) => `<label>${nome}
       <input type="number" min="0" step="1" data-rede="${rd}" data-campo="${c}" value="${m[c] || ''}" placeholder="${pas?.[c] != null ? num(pas[c]) : ''}">
@@ -698,7 +731,7 @@ $('#metasSalvar').onclick = async () => {
 // calculados a cada desenho: posts indo muito bem ou muito mal, metas em risco, redes paradas, coleta atrasada
 function calcularAlertas() {
   const r = [], agora = Date.now(), dia = 864e5;
-  const redes = [['youtube', YT?.videos, v => v.views, v => v.titulo], ['facebook', META?.fb?.posts, alcanceDe, p => p.texto], ['instagram', META?.ig?.posts, alcanceDe, p => p.texto]];
+  const redes = [['youtube', YT?.videos, v => v.views, v => v.titulo], ['facebook', META?.fb?.posts, alcanceDe, p => p.texto], ['instagram', META?.ig?.posts, alcanceDe, p => p.texto], ['tiktok', META?.tt?.posts, alcanceDe, p => p.texto]];
   for (const [rede, posts, valor, titulo] of redes) {
     if (!posts?.length) continue;
     const nomeR = rede === 'youtube' ? 'YouTube' : NOME_REDE[rede];
@@ -777,7 +810,7 @@ $('#btnAlertas').onclick = () => {
 
 // ------------------------------------------------------------ comentários e marcações (0.1.3)
 let COMENT = { itens: [], avisos: [] };
-const NOME_REDE3 = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram' };
+const NOME_REDE3 = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
 function resolvidos() { return new Set(PREFS.resolvidos || []); }
 // "pendente" = comentário sem resposta da paróquia e não marcado como resolvido
 function pendentes(dias = 30) {
@@ -902,7 +935,7 @@ $('#iPeriodo').onchange = $('#iRede').onchange = desenharInteligencia;
 // ------------------------------------------------------------ Facebook e Instagram
 const TIPOS_META = { foto: 'Foto', video: 'Vídeo', reel: 'Reel', carrossel: 'Carrossel', texto: 'Texto', link: 'Link', live: 'Live', evento: 'Evento' };
 const TIPOS_META_PL = { foto: 'Fotos', video: 'Vídeos', reel: 'Reels', carrossel: 'Carrosséis', texto: 'Textos', link: 'Links', live: 'Lives', evento: 'Eventos' };
-const NOME_REDE = { facebook: 'Facebook', instagram: 'Instagram' };
+const NOME_REDE = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
 const n0 = v => v == null ? null : v;
 let ALC = 'alcance';
 function palavraAlc(d) { return ALC = (d?.posts || []).some(p => p.alcance != null) ? 'alcance' : 'visualizações'; }
@@ -916,22 +949,22 @@ function numOu(v) { return v == null ? '—' : num(v); }
 
 function desenharMeta() {
   desenharStories();
-  const d = dadosRede(), rede = REDE, conectado = EST?.meta?.conectado;
+  const d = dadosRede(), rede = REDE, conectado = rede === 'tiktok' ? EST?.tt?.conectado : EST?.meta?.conectado;
   const tem = !!(d && d.conta && d.conta.id);
   $('#semDados').hidden = tem; $('#painelMeta').hidden = !tem;
   if (!tem) {
-    $('#semDadosIco').textContent = rede === 'facebook' ? '📘' : '📸';
+    $('#semDadosIco').textContent = rede === 'facebook' ? '📘' : rede === 'tiktok' ? '🎵' : '📸';
     $('#semDadosTit').textContent = 'Ainda não há números do ' + NOME_REDE[rede] + '.';
     $('#semDadosTxt').innerHTML = EST?.modo === 'cliente' ? 'Os números vêm do computador <b>Master</b> pela nuvem da paróquia: veja a aba <b>☁ Nuvem</b> e clique em <b>☁ Buscar números</b>.' : rede === 'instagram' && conectado && !EST.meta.temInstagram ? 'A Página conectada não tem conta do Instagram ligada a ela.'
-      : conectado ? 'Clique em <b>Coletar agora</b> (no alto) para buscar os números.' : 'Conecte o Facebook e o Instagram na aba <b>Conexões</b>.';
+      : conectado ? 'Clique em <b>Coletar agora</b> (no alto) para buscar os números.' : rede === 'tiktok' ? 'Conecte o TikTok na aba <b>Conexões</b>.' : 'Conecte o Facebook e o Instagram na aba <b>Conexões</b>.';
     return;
   }
   palavraAlc(d);
   $('#mTipoSub').textContent = 'mediana de ' + ALC + ' · últimos 90 dias';
   const c = d.conta;
   $('#mFoto').src = c.foto || 'icone.svg';
-  $('#mNome').textContent = rede === 'instagram' ? '@' + c.usuario : c.nome;
-  $('#mSub').textContent = rede === 'instagram' ? `${c.nome} · ${num(c.posts)} publicações no perfil · ${num(d.posts.length)} lidas (últimos 2 anos)` : `${num(d.posts.length)} publicações lidas (último ano)`;
+  $('#mNome').textContent = (rede === 'instagram' || (rede === 'tiktok' && c.usuario)) ? '@' + c.usuario : c.nome;
+  $('#mSub').textContent = rede === 'tiktok' ? `${c.nome}${c.posts ? ' · ' + num(c.posts) + ' vídeos no perfil' : ''}${c.curtidas ? ' · ' + num(c.curtidas) + ' curtidas' : ''} · ${num(d.posts.length)} lidos` : rede === 'instagram' ? `${c.nome} · ${num(c.posts)} publicações no perfil · ${num(d.posts.length)} lidas (últimos 2 anos)` : `${num(d.posts.length)} publicações lidas (último ano)`;
   $('#mAvisos').hidden = !(d.avisos || []).length;
   $('#mAvisos').innerHTML = (d.avisos || []).map(a => '⚠ ' + esc(a)).join('<br>');
 
@@ -955,6 +988,9 @@ function desenharMeta() {
   const campo = temViews ? 'views' : 'alcance';   // (0.1.3) visualizações primeiro: a medida comum às três redes
   $('#mGrafTit').textContent = (campo === 'alcance' ? 'Alcance' : 'Visualizações') + ' por dia';
   grafDiasEm($('#mGrafDias'), dias.filter(x => x[campo] != null).map(x => ({ dia: x.dia, views: x[campo] })), campo === 'alcance' ? 'contas alcançadas' : 'visualizações');
+  // (25/12/2026) o TikTok não informa números dia a dia nem marcações: só os de cada vídeo
+  if (rede === 'tiktok' && !temViews && !temAlc) $('#mGrafDias').innerHTML = '<p class="cinza">O TikTok não informa os números dia a dia; veja os de cada vídeo na tabela abaixo.</p>';
+  $('#mMarcBloco').hidden = rede === 'tiktok';
 
   // por tipo
   const base90 = d.posts.filter(p => Date.now() - new Date(p.publicado) <= 90 * 864e5 && alcanceDe(p) != null);

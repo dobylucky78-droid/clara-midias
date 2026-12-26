@@ -168,6 +168,15 @@ namespace ClaraMidias
                 fbColetado = Dados.Fb?.Coletado,
                 igColetado = Dados.Ig?.Coletado,
             },
+            tt = new   // (25/12/2026) TikTok
+            {
+                temApp = TikTok.TemApp,
+                conectado = TikTok.Conectado,
+                conta = TikTok.Conta,
+                vence = TikTok.VenceRenovacao,
+                retorno = TikTok.Retorno,
+                coletado = Dados.Tt?.Coletado,
+            },
             agenda = new
             {
                 fonte = Program.Demo ? null : Agenda.FonteDisponivel,
@@ -178,7 +187,7 @@ namespace ClaraMidias
 
         // (1.0.0) no modo Cliente nada fala com as redes: coleta, publicação, comentários e conexões ficam só no Master
         static readonly string[] SoMaster = { "metaSegredo", "metaConectar", "metaConfigPublicar", "metaEscolher", "metaColetar", "acompanhar", "comentariosLer",
-            "publicarAgendar", "publicarCancelar", "publicarAgora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao" };
+            "publicarAgendar", "publicarCancelar", "publicarAgora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar" };
 
         async Task<object> Tratar(string tipo, JsonNode m)
         {
@@ -200,7 +209,7 @@ namespace ClaraMidias
                 case "nuvemDesconectar": NuvemPropria.Desconectar(); return Estado();
                 case "estado": return Estado();
                 case "dados": return Dados.Yt;
-                case "dadosMeta": return new { fb = Dados.Fb, ig = Dados.Ig };
+                case "dadosMeta": return new { fb = Dados.Fb, ig = Dados.Ig, tt = Dados.Tt };
                 case "curvaMeta": return Dados.CurvaMeta(S(m, "rede"), S(m, "id")).Select(p => new { t = p.t, v = p.views }).ToList();
                 case "metaSegredo": Meta.DefinirSegredo(S(m, "segredo")); return Estado();
                 case "metaConectar": await Meta.Conectar(this, ambiente); Activate(); return Estado();
@@ -220,11 +229,22 @@ namespace ClaraMidias
                         finally { coletando = false; }
                         return new { fb = Dados.Fb, ig = Dados.Ig, avisos };
                     }
+                case "ttApp": TikTok.DefinirApp(S(m, "chave"), S(m, "segredo")); return Estado();
+                case "ttConectar": await TikTok.Conectar(this, ambiente); Activate(); return Estado();
+                case "ttDesconectar": await TikTok.Desconectar(); return Estado();
+                case "ttColetar":
+                    {
+                        if (coletando) throw new ErroUsuario("já está coletando — espere terminar");
+                        coletando = true;
+                        try { await TikTok.Coletar(Andamento); }
+                        finally { coletando = false; }
+                        return new { fb = Dados.Fb, ig = Dados.Ig, tt = Dados.Tt };
+                    }
                 case "curva": return Dados.Curva(S(m, "id")).Select(p => new { t = p.t, v = p.views }).ToList();
                 case "abrir": Abrir(S(m, "url")); return null;
                 case "retencao": return await YouTube.Retencao(S(m, "id"));
                 case "stories": return Dados.Stories;
-                case "marcos": return new { horas = Dados.HorasMarcos, youtube = Dados.Marcos("youtube"), facebook = Dados.Marcos("facebook"), instagram = Dados.Marcos("instagram") };
+                case "marcos": return new { horas = Dados.HorasMarcos, youtube = Dados.Marcos("youtube"), facebook = Dados.Marcos("facebook"), instagram = Dados.Marcos("instagram"), tiktok = Dados.Marcos("tiktok") };
                 case "acompanhar":
                     {
                         // de hora em hora: relê os posts das últimas 72 h e diz em que redes saiu publicação nova
@@ -239,6 +259,7 @@ namespace ClaraMidias
                                 if (rede == "instagram" && !Meta.TemInstagram) continue;
                                 try { var (n, novo) = await Meta.AtualizarRecentes(rede); relidos += n; if (novo) novos.Add(rede); } catch (ErroUsuario e) { Registro.Info("acompanhar " + rede + ": " + e.Message); }
                             }
+                            if (TikTok.Conectado) try { var (n, novo) = await TikTok.AtualizarRecentes(); relidos += n; if (novo) novos.Add("tiktok"); } catch (ErroUsuario e) { Registro.Info("acompanhar tiktok: " + e.Message); }
                         }
                         finally { coletando = false; }
                         Registro.Info($"acompanhamento: {relidos} publicações recentes relidas" + (novos.Count > 0 ? "; novas em " + string.Join(", ", novos) : ""));

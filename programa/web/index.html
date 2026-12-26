@@ -58,6 +58,7 @@
       <button type="button" class="rede sel" data-rede="youtube"><span class="bola yt"></span> YouTube</button>
       <button type="button" class="rede" data-rede="facebook"><span class="bola fb"></span> Facebook</button>
       <button type="button" class="rede" data-rede="instagram"><span class="bola ig"></span> Instagram</button>
+      <button type="button" class="rede" data-rede="tiktok"><span class="bola tt"></span> TikTok</button>
     </div>
 
     <div id="metasBloco" class="bloco metas" hidden></div>
@@ -324,8 +325,31 @@
       </div>
 
       <div class="cartao">
-        <h2>📅 Agenda da paróquia</h2>
-        <p id="agStatus" class="status"></p>
+        <h2><span class="bola tt"></span> TikTok</h2>
+        <p id="ttStatus" class="status"></p>
+        <ol class="passos">
+          <li id="ttPasso1">
+            <b>Chaves do app do TikTok</b> — no <i>TikTok for Developers</i>, crie o app (ex.: <i>Clara Mídias</i>) com o produto <b>Login Kit</b> (plataforma <i>Desktop</i>, endereço de retorno <code>http://localhost:3455/callback/</code>) e os <b>escopos</b>
+            (permissões <code>user.info.basic</code>, <code>user.info.profile</code>, <code>user.info.stats</code> e <code>video.list</code>). Copie a <i>Client key</i> e a <i>Client secret</i> e cole aqui; ficam cifradas só neste computador.
+            <div class="botoes">
+              <input type="text" id="ttChave" autocomplete="off" placeholder="Client key" style="flex:1;min-width:160px">
+              <input type="password" id="ttSegredo" autocomplete="off" placeholder="Client secret" style="flex:1;min-width:160px">
+              <button type="button" id="ttSalvar">Guardar</button>
+              <button type="button" id="ttAbrirPainel">Abrir o TikTok for Developers ↗</button>
+            </div>
+          </li>
+          <li id="ttPasso2">
+            <b>Entrar com o TikTok da paróquia</b> — na janela do próprio TikTok (a senha não passa pelo Clara Mídias). Só leitura: perfil e vídeos públicos com os números de cada um.
+            <div class="botoes">
+              <button type="button" id="ttConectar" class="pri">Conectar o TikTok</button>
+              <button type="button" id="ttDesconectar" class="perigo" hidden>Desconectar</button>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="cartao">
+        <h2>📅 Agenda da paróquia</h2>        <p id="agStatus" class="status"></p>
         <p class="cinza">Os eventos da agenda da <b>Secretaria MiguelAngelus</b> (os mesmos da aba 🎉 Eventos), lidos da nuvem dela no Google Drive. Servem para a Inteligência comparar as publicações feitas perto dos eventos. Só título e datas; marcações, intenções e pessoas nunca são lidas. Não precisa conectar nada: o Clara Mídias usa a conexão que a Secretaria já tem neste computador.</p>
         <div class="botoes"><button type="button" id="agLer">Ler a agenda agora</button></div>
         <div id="agProximos"></div>

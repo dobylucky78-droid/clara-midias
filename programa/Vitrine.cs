@@ -20,7 +20,7 @@ namespace ClaraMidias
 {
     sealed class PostPublico
     {
-        public string Rede { get; set; } = "";      // youtube | facebook | instagram
+        public string Rede { get; set; } = "";      // youtube | facebook | instagram | tiktok
         public string Id { get; set; } = "";
         public string Tipo { get; set; } = "";      // video | short | live | foto | reel | carrossel | texto | link | evento
         public string Data { get; set; } = "";      // aaaa-mm-ddTHH:mm (hora local)
@@ -73,7 +73,7 @@ namespace ClaraMidias
                         Link = v.Tipo == "short" ? "https://www.youtube.com/shorts/" + v.Id : "https://www.youtube.com/watch?v=" + v.Id,
                         Capa = "https://i.ytimg.com/vi/" + v.Id + "/hqdefault.jpg", Destaque = dest,
                     });
-            foreach (var d in new[] { Dados.Fb, Dados.Ig })
+            foreach (var d in new[] { Dados.Fb, Dados.Ig, Dados.Tt })   // (25/12/2026) + TikTok
                 if (d?.Posts != null)
                     foreach (var (p, dest) in Escolher(d.Posts.Where(p => p.Link != "" && p.Publicado <= agora), p => p.Publicado,
                                  p => p.Interacoes ?? ((p.Curtidas ?? 0) + (p.Comentarios ?? 0) * 2 + (p.Compart ?? 0) * 3 + (p.Salvos ?? 0) * 2), agora,
