@@ -419,8 +419,21 @@ namespace ClaraMidias
             string st = null, aviso = null;
             // (1.0.6) com o R2 configurado, o Instagram baixa o vídeo de lá (video_url) — o envio direto recusa Reels acima de ~35 s
             var nomeR2 = "ig-" + p.Id + ".mp4";
+            // (1.0.7) o contêiner guardado vem como "id|quando foi aberto (UTC)"; sem a hora = feito antes da 1.0.7
+            DateTime? aberto = null;
+            if (conteiner != null && conteiner.Split('|') is { Length: 2 } partes)
+            {
+                conteiner = partes[0];
+                if (DateTime.TryParse(partes[1], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var q)) aberto = q.ToUniversalTime();
+            }
             if (conteiner != null)
                 try { st = (string)(await Get(conteiner + "?fields=status_code", tok))?["status_code"]; } catch { st = null; }
+            // (1.0.7) envio preso em "processando" há mais de 1 h (ou de antes da 1.0.7) não sai mais: desiste dele e faz um novo
+            if (st == "IN_PROGRESS" && (aberto == null || DateTime.UtcNow - aberto.Value > TimeSpan.FromHours(1)))
+            {
+                Registro.Info("Instagram: envio " + conteiner + " preso em processamento" + (aberto == null ? "" : " desde " + aberto.Value.ToLocalTime().ToString("HH:mm")) + "; abrindo um novo");
+                guardar(null); st = null;
+            }
             if (st is null or "ERROR" or "EXPIRED")
             {
                 var marcar = Usuarios(p.MarcarIg); var colab = Usuarios(p.Colaboradores).Take(3).ToList();
@@ -446,7 +459,7 @@ namespace ClaraMidias
                     c = await Post(ig + "/media", campos, tok);
                 }
                 conteiner = (string)c?["id"] ?? throw new ErroUsuario("o Instagram não abriu o envio do Reel");
-                guardar(conteiner);
+                guardar(conteiner + "|" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
                 if (!campos.ContainsKey("video_url"))
                     try { await Rupload($"https://rupload.facebook.com/ig-api-upload/{Versao}/{conteiner}", p.Corte, tok); }
                     catch (ErroMeta e) when (e.Message.Contains("ProcessingFailed", StringComparison.OrdinalIgnoreCase) || e.Message.Contains("Request processing failed", StringComparison.OrdinalIgnoreCase))
