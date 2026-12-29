@@ -75,7 +75,7 @@ namespace ClaraMidias
             var videos = new List<VideoCanal>();
             foreach (var lote in ids.Chunk(50))
             {
-                var d = await Chamar(Api + "videos?part=snippet,status,contentDetails,statistics&id=" + string.Join(",", lote));
+                var d = await Chamar(Api + "videos?part=snippet,status,contentDetails,statistics,fileDetails&id=" + string.Join(",", lote));
                 foreach (var v in d?["items"]?.AsArray() ?? new JsonArray())
                 {
                     var sn = v["snippet"]; var st = v["status"];
@@ -90,6 +90,8 @@ namespace ClaraMidias
                     };
                     var pa = S(st?["publishAt"]); if (pa != "") vc.Agendado = Hora(pa);
                     vc.Tipo = tipos.TryGetValue(vc.Id, out var tp) ? tp : S(sn?["liveBroadcastContent"]) != "none" || v["liveStreamingDetails"] != null ? "live" : vc.DuracaoS <= 180 ? "short" : "video";
+                    // (1.1.1) vídeo deitado nunca é Short, mesmo curto (o formato vem do arquivo enviado)
+                    if (vc.Tipo == "short" && YouTube.FormatoDoArquivo(v) == "deitado") vc.Tipo = "video";
                     videos.Add(vc);
                 }
             }

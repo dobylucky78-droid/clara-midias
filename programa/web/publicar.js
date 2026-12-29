@@ -42,6 +42,7 @@ function desenharFila() {
         const [ic, nome] = ESTADO_R[r.estado] || ['', r.estado];
         const bts = [];
         if (r.link && ['agendado', 'publicado'].includes(r.estado)) bts.push(`<button type="button" class="as-copiar" data-fila-link="${esc(r.link)}">Abrir ↗</button>`);
+        if (rede === 'youtube' && p.capa && r.aviso && r.aviso.startsWith('a capa não entrou') && ['agendado', 'publicado'].includes(r.estado)) bts.push(`<button type="button" class="as-copiar" data-fila-capa="${p.id}">🖼 Reenviar a capa</button>`);
         if (rede === 'instagram' && ['aguardando', 'atrasado', 'erro'].includes(r.estado)) bts.push(`<button type="button" class="pri" data-fila-agora="${p.id}" data-rede="${rede}">Publicar agora</button>`);
         else if (r.estado === 'erro') bts.push(`<button type="button" class="pri" data-fila-agora="${p.id}" data-rede="${rede}">Tentar de novo</button>`);
         if (['na fila', 'agendado', 'aguardando', 'atrasado', 'erro'].includes(r.estado)) bts.push(`<button type="button" class="perigo" data-fila-cancelar="${p.id}" data-rede="${rede}">Cancelar</button>`);
@@ -61,6 +62,10 @@ function desenharFila() {
   $$('#filaLista [data-fila-agora]').forEach(b => b.onclick = async () => {
     if (b.dataset.rede === 'instagram' && !confirm('Publicar agora no Instagram?')) return;
     try { FILA = await pedir('publicarAgora', { id: b.dataset.filaAgora, rede: b.dataset.rede }); desenharFila(); aviso('Enviando…'); } catch (e) { aviso(e.message, true); }
+  });
+  $$('#filaLista [data-fila-capa]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { FILA = await pedir('publicarCapa', { id: b.dataset.filaCapa }); desenharFila(); aviso('🖼 Capa enviada ao YouTube.'); } catch (e) { b.disabled = false; aviso(e.message, true); }
   });
   $$('#filaLista [data-fila-cancelar]').forEach(b => b.onclick = async () => {
     const p = FILA.find(x => x.id === b.dataset.filaCancelar), r = p?.redes[b.dataset.rede];

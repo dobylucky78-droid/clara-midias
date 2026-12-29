@@ -114,7 +114,16 @@ namespace ClaraMidias
         }
 
         // Baixa e confere a assinatura. Devolve o caminho baixado.
+        // (1.1.1) um download por vez: em 29/12/2026 dois cliques (ou duas janelas) baixaram juntos e um deu "arquivo em uso"
+        static int baixando;
         public static async Task<string> BaixarEConferir(string url, Action<long, long> progresso)
+        {
+            if (System.Threading.Interlocked.Exchange(ref baixando, 1) == 1) throw new ErroUsuario("a versão nova já está sendo baixada — espere terminar");
+            try { return await BaixarEConferir1(url, progresso).ConfigureAwait(false); }
+            finally { System.Threading.Interlocked.Exchange(ref baixando, 0); }
+        }
+
+        static async Task<string> BaixarEConferir1(string url, Action<long, long> progresso)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "https" && !(Teste && u.IsLoopback))) throw new ErroUsuario("endereço da versão nova inválido");
             var pasta = Path.Combine(Path.GetTempPath(), "ClaraMidias-atualizacao");

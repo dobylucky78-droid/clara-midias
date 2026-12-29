@@ -198,7 +198,7 @@ namespace ClaraMidias
 
         // (1.0.0) no modo Cliente nada fala com as redes: coleta, publicação, comentários e conexões ficam só no Master
         static readonly string[] SoMaster = { "metaSegredo", "metaConectar", "metaConfigPublicar", "metaEscolher", "metaColetar", "acompanhar", "comentariosLer",
-            "publicarAgendar", "publicarCancelar", "publicarAgora", "publicarMudarHora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar", "r2Definir", "r2Tirar",
+            "publicarAgendar", "publicarCancelar", "publicarAgora", "publicarMudarHora", "publicarCapa", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar", "r2Definir", "r2Tirar",
             "videosAgendar", "ytPlaylists", "canalLer", "canalSalvar", "canalVideos", "canalPlCriar", "canalPlEditar", "canalPlApagar", "canalPlTirar", "canalSecaoCriar", "canalSecaoApagar" };
 
         async Task<object> Tratar(string tipo, JsonNode m)
@@ -318,6 +318,7 @@ namespace ClaraMidias
                 case "publicarCancelar": await Publicador.Cancelar(S(m, "id"), S(m, "rede")); return Publicador.Lista();
                 case "publicarAgora": Publicador.Agora(S(m, "id"), S(m, "rede")); return Publicador.Lista();
                 case "publicarRemover": Publicador.Remover(S(m, "id")); return Publicador.Lista();
+                case "publicarCapa": await Publicador.ReenviarCapa(S(m, "id")); return Publicador.Lista();   // (1.1.1)
                 case "publicarMudarHora":   // (1.0.6)
                     {
                         if (!DateTime.TryParse(S(m, "quando"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var q))

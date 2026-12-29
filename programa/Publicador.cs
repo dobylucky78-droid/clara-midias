@@ -194,6 +194,18 @@ namespace ClaraMidias
         }
 
         // tentar de novo (erro) ou publicar agora (Instagram atrasado/aguardando)
+        // (1.1.1) 🖼 Reenviar a capa no YouTube (ex.: depois de verificar o canal por telefone)
+        public static async Task ReenviarCapa(string id)
+        {
+            var p = Lista().FirstOrDefault(x => x.Id == id) ?? throw new ErroUsuario("publicação não encontrada");
+            if (!p.Redes.TryGetValue("youtube", out var r) || r.Id == null || r.Estado is not ("agendado" or "publicado")) throw new ErroUsuario("este vídeo ainda não está no YouTube");
+            if (string.IsNullOrEmpty(p.Capa) || !File.Exists(p.Capa)) throw new ErroUsuario("a imagem da capa não foi encontrada no computador");
+            if (!Simular && !await YouTube.DefinirCapa(r.Id, p.Capa)) throw new ErroUsuario("o YouTube ainda está processando o vídeo — tente de novo daqui a pouco");
+            r.Aviso = null; r.Extra = null;
+            Guardar();
+            Registro.Info($"capa reenviada: {p.Nome}");
+        }
+
         public static void Agora(string id, string rede)
         {
             var p = Lista().FirstOrDefault(x => x.Id == id) ?? throw new ErroUsuario("publicação não encontrada");

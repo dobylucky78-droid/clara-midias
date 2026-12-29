@@ -325,10 +325,23 @@ namespace ClaraMidias
                 playlists?.Add(pl);
                 Registro.Info("YouTube: playlist nova \"" + nomeOuId + "\"");
             }
-            await Mandar(HttpMethod.Post, Api + "playlistItems?part=snippet", new JsonObject
+            // playlist recém-criada: o YouTube às vezes responde 409 "alreadyExists" no 1º item (29/12/2026,
+            // Cast 1 e Studio 1 ficaram fora) — espera e tenta de novo; o item não entra sozinho.
+            for (int tentativa = 1; ; tentativa++)
             {
-                ["snippet"] = new JsonObject { ["playlistId"] = pl.Id, ["resourceId"] = new JsonObject { ["kind"] = "youtube#video", ["videoId"] = videoId } },
-            }, "playlistItems.insert");
+                try
+                {
+                    await Mandar(HttpMethod.Post, Api + "playlistItems?part=snippet", new JsonObject
+                    {
+                        ["snippet"] = new JsonObject { ["playlistId"] = pl.Id, ["resourceId"] = new JsonObject { ["kind"] = "youtube#video", ["videoId"] = videoId } },
+                    }, "playlistItems.insert");
+                    break;
+                }
+                catch (ErroUsuario e) when (tentativa < 4 && (e.Message.Contains("409") || e.Message.Contains("alreadyExists")))
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5 * tentativa));
+                }
+            }
             pl.Videos++;
             Registro.Info($"YouTube: vídeo {videoId} na playlist \"{pl.Titulo}\"");
             return pl.Titulo;
@@ -372,7 +385,14 @@ namespace ClaraMidias
             req.Content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await Acesso());
             var r = await http.SendAsync(req);
-            if (!r.IsSuccessStatusCode) throw new ErroUsuario(Explicar(await r.Content.ReadAsStringAsync(), (int)r.StatusCode, false, "thumbnails"));
+            if (!r.IsSuccessStatusCode)
+            {
+                var txt = await r.Content.ReadAsStringAsync();
+                // (1.1.1) 403 "doesn't have permissions to upload and set custom video thumbnails" = canal sem verificação por telefone
+                if ((int)r.StatusCode == 403 && txt.Contains("thumbnails", StringComparison.OrdinalIgnoreCase))
+                    throw new ErroUsuario("o canal ainda não está verificado por telefone, e sem isso o YouTube não aceita capa personalizada. Verifique em youtube.com/verify e use \"🖼 Reenviar a capa\" no item da fila");
+                throw new ErroUsuario(Explicar(txt, (int)r.StatusCode, false, "thumbnails"));
+            }
             Registro.Info("YouTube: capa definida em " + id);
             return true;
         }
@@ -456,7 +476,7 @@ namespace ClaraMidias
             foreach (var lote in ids.Chunk(50))
             {
                 andamento?.Invoke($"lendo os vídeos… {d.Videos.Count} de {ids.Count}");
-                var r = await Chamar(Api + "videos?part=snippet,contentDetails,statistics,status,liveStreamingDetails&id=" + string.Join(",", lote));
+                var r = await Chamar(Api + "videos?part=snippet,contentDetails,statistics,status,liveStreamingDetails,fileDetails&id=" + string.Join(",", lote));
                 foreach (var it in r?["items"]?.AsArray() ?? new JsonArray())
                 {
                     var sn = it["snippet"]; var st = it["statistics"];
@@ -473,6 +493,7 @@ namespace ClaraMidias
                         Miniatura = (string)sn?["thumbnails"]?["medium"]?["url"] ?? (string)sn?["thumbnails"]?["default"]?["url"] ?? "",
                         Views = L(st?["viewCount"]), Curtidas = L(st?["likeCount"]), Comentarios = L(st?["commentCount"]),
                     });
+                    if (!live && FormatoDoArquivo(it) is string fmt) { d.Videos[^1].Tipo = fmt == "deitado" || dur > 180 ? "video" : "short"; d.Videos[^1].TipoEstimado = false; }
                 }
             }
 
@@ -567,10 +588,12 @@ namespace ClaraMidias
         // (0.1.10) "Short?": o Analytics leva 1–2 dias para dizer o tipo. Enquanto isso, o endereço youtube.com/shorts/<id>
         // responde: abre (200) se é Short; redireciona para /watch se é vídeo comum. Só os curtos ainda sem confirmação.
         static readonly HttpClient httpShorts = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+        // (1.1.1) vídeo privado ou agendado: /shorts/<id> responde 200 seja qual for o formato (29/12/2026: 3 vídeos deitados,
+        // 1280×720, viraram "Short" na tela). Só vale para os públicos; os outros ficam com o formato do arquivo.
         static async Task ConfirmarShorts(DadosYt d)
         {
             int n = 0;
-            foreach (var v in d.Videos.Where(x => x.TipoEstimado && x.DuracaoS > 0 && x.DuracaoS <= 180).OrderByDescending(x => x.Publicado).Take(30))
+            foreach (var v in d.Videos.Where(x => x.TipoEstimado && x.DuracaoS > 0 && x.DuracaoS <= 180 && x.Privacidade == "public").OrderByDescending(x => x.Publicado).Take(30))
             {
                 try
                 {
@@ -583,6 +606,19 @@ namespace ClaraMidias
                 catch (Exception e) { Registro.Info("conferir Short " + v.Id + ": " + e.Message); break; }
             }
             if (n > 0) Registro.Info($"tipo confirmado pelo endereço /shorts: {n} vídeo(s)");
+        }
+
+        // (1.1.1) formato pelo arquivo enviado (fileDetails, só o dono do canal vê; vídeos antigos às vezes vêm sem):
+        // "deitado" (mais largo que alto) nunca é Short; "em pé" (ou quadrado) até 3 min é. null = não se sabe.
+        internal static string FormatoDoArquivo(JsonNode video)
+        {
+            var vs = video?["fileDetails"]?["videoStreams"]?[0];
+            if (vs == null) return null;
+            double w = N(vs["widthPixels"]), h = N(vs["heightPixels"]);
+            var rot = (string)vs["rotation"] ?? "";
+            if (rot is "clockwise" or "counterClockwise") (w, h) = (h, w);
+            if (w <= 0 || h <= 0) return null;
+            return w > h ? "deitado" : "em pé";
         }
 
         // o Analytics escreve "shorts", "liveStream", "videoOnDemand", "story" (às vezes em maiúsculas com _): normaliza
