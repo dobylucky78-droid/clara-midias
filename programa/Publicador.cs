@@ -24,6 +24,7 @@ namespace ClaraMidias
         public int Tentativas { get; set; }
         public string Extra { get; set; }                  // ex.: id do contêiner do Instagram; "capa" = falta pôr a capa no YouTube
         public string Aviso { get; set; }                  // algo que não impediu a publicação (ex.: a capa não entrou)
+        public DateTime? Depois { get; set; }              // (1.1.0) não tentar antes disso (cota do YouTube acabou: tenta no dia seguinte)
     }
 
     sealed class Publicacao
@@ -47,6 +48,14 @@ namespace ClaraMidias
         public List<string> Mencoes { get; set; }
         public List<string> MarcarIg { get; set; }
         public List<string> Colaboradores { get; set; }
+        // (1.1.0) vídeo longo do YouTube (aba 🎬 Vídeos): Tipo = "video"; para os cortes fica vazio
+        public string Tipo { get; set; }
+        public string Privacidade { get; set; }            // public · unlisted · private (public com data futura = agendado)
+        public string Playlist { get; set; }               // nome ou id; se o nome não existir no canal, a playlist é criada
+        public string Legendas { get; set; }               // arquivo .srt/.vtt (opcional)
+        public string Idioma { get; set; }                 // ex.: pt-BR
+        public string Categoria { get; set; }              // id da categoria do YouTube (27 = Educação; 22 = Pessoas e blogs)
+        public bool Sintetico { get; set; }                // voz ou imagem feita por IA (aviso "conteúdo alterado ou sintético" do YouTube)
     }
 
     static class Publicador
@@ -104,7 +113,9 @@ namespace ClaraMidias
 
         public static Publicacao Adicionar(Publicacao p, IEnumerable<string> redes)
         {
-            if (string.IsNullOrEmpty(p.Corte) || !File.Exists(p.Corte)) throw new ErroUsuario("o vídeo do corte não está mais na pasta");
+            if (string.IsNullOrEmpty(p.Corte) || !File.Exists(p.Corte)) throw new ErroUsuario(p.Tipo == "video" ? "o vídeo não está mais na pasta: " + Path.GetFileName(p.Corte) : "o vídeo do corte não está mais na pasta");
+            if (p.Tipo == "video" && redes.Any(r => r != "youtube")) throw new ErroUsuario("vídeo longo vai só para o YouTube");
+            if (p.Legendas != null && !File.Exists(p.Legendas)) p.Legendas = null;
             var lista = redes.Where(r => r is "facebook" or "instagram" or "youtube").Distinct().ToList();
             if (lista.Count == 0) throw new ErroUsuario("escolha pelo menos uma rede");
             if (!Simular)
@@ -206,6 +217,14 @@ namespace ClaraMidias
                     foreach (var (rede, r) in p.Redes.ToList())
                     {
                         try { await Passo(p, rede, r); }
+                        catch (ErroCota e)
+                        {
+                            // (1.1.0) a cota do dia acabou: volta para a fila e tenta amanhã cedo (a cota do YouTube vira à meia-noite do Pacífico)
+                            var amanha = DateTime.Today.AddDays(DateTime.Now.Hour < 5 ? 0 : 1).AddHours(5).AddMinutes(15);
+                            r.Estado = "na fila"; r.Erro = e.Message; r.Depois = amanha; r.Em = DateTime.Now; Guardar();
+                            Registro.Info($"publicar {p.Nome} ({rede}): {e.Message} — tenta de novo em {amanha:dd/MM HH:mm}");
+                            if (!cotaAvisada) { cotaAvisada = true; Notificar?.Invoke("Clara Mídias — YouTube", e.Message); }
+                        }
                         catch (Exception e)
                         {
                             r.Tentativas++;
@@ -220,6 +239,7 @@ namespace ClaraMidias
             finally { rodando.Release(); }
         }
 
+        static bool cotaAvisada;
         static string NomeRede(string r) => r switch { "facebook" => "Facebook", "instagram" => "Instagram", "youtube" => "YouTube", _ => r };
 
         static async Task Passo(Publicacao p, string rede, EstadoRede r)
@@ -239,10 +259,28 @@ namespace ClaraMidias
                     }
                 case ("youtube", "na fila"):
                     {
+                        if (r.Depois != null && agora < r.Depois) break;   // (1.1.0) esperando a cota do dia seguinte
+                        // (1.1.0) vídeo longo: público sobe até 20 h antes (o YouTube publica na hora); não listado/privado sobe na hora marcada.
+                        // Assim os envios se espalham pelos dias e respeitam o limite diário do canal.
+                        var video = p.Tipo == "video";
+                        var publico = !video || p.Privacidade is not ("unlisted" or "private");
+                        if (video && agora < (publico ? p.Quando.AddHours(-20) : p.Quando)) break;
                         Marcar(p, rede, "enviando");
-                        var agendar = p.Quando - agora >= MinAgendarYt;
-                        var (id, link) = Simular ? await Fingir("yt") : await YouTube.EnviarShort(p, agendar ? p.Quando : null);
-                        r.Id = id; r.Link = link; if (p.Capa != null) r.Extra = "capa";
+                        var agendar = publico && p.Quando - agora >= MinAgendarYt;
+                        var (id, link) = Simular ? await Fingir("yt") : await YouTube.EnviarVideo(p, agendar ? p.Quando : null);
+                        r.Id = id; r.Link = link; r.Depois = null; r.Erro = null; if (p.Capa != null) r.Extra = "capa";
+                        cotaAvisada = false;
+                        if (video)
+                        {
+                            var avisos = new List<string>();
+                            if (!string.IsNullOrWhiteSpace(p.Playlist))
+                                try { if (!Simular) await YouTube.AdicionarNaPlaylist(id, p.Playlist); }
+                                catch (Exception e) { avisos.Add("a playlist não entrou: " + e.Message); Registro.Info($"playlist {p.Nome}: {e.Message}"); }
+                            if (p.Legendas != null)
+                                try { if (!Simular) await YouTube.EnviarLegendas(id, p.Legendas, p.Idioma); }
+                                catch (Exception e) { avisos.Add("as legendas não entraram: " + e.Message); Registro.Info($"legendas {p.Nome}: {e.Message}"); }
+                            if (avisos.Count > 0) r.Aviso = string.Join(" · ", avisos);
+                        }
                         Marcar(p, rede, agendar ? "agendado" : "publicado");
                         if (!agendar) Notificar?.Invoke("Clara Mídias — publicado", "YouTube: " + (p.Titulo ?? p.Nome));
                         break;

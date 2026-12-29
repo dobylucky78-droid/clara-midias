@@ -264,3 +264,40 @@ body:not(.cliente) [data-so-cliente] { display: none !important; }
 .modo-op b { font-size: 17px; }
 .modo-op span { color: var(--texto); opacity: .85; line-height: 1.45; }
 .modo-op:hover { border-color: #6aa9ff; }
+/* (1.1.0) contas e vídeos longos */
+.conta-sel{margin-left:6px;font-weight:600;white-space:nowrap}
+.conta-linha{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0001}
+.conta-linha .nome{flex:1}
+.vd-item{display:grid;grid-template-columns:160px 1fr;gap:12px}
+.vd-item img{width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#0002}
+.vd-campos{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.vd-campos label{display:flex;flex-direction:column;font-size:.9em}
+.vd-campos .largo{grid-column:1/-1}
+.vd-campos textarea{min-height:90px;font:inherit;color:var(--texto);background:#0d101a;border:1px solid var(--borda);border-radius:8px;padding:6px 10px;resize:vertical}
+.vd-campos textarea:focus{outline:none;border-color:var(--coral)}
+.vd-conta{font-size:.85em}
+/* (1.1.0) canal e assistente */
+.cn-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.cn-num{padding:10px;border:1px solid var(--borda);border-radius:10px}
+.cn-num b{display:block;font-size:1.4em}
+.cn-aviso{display:flex;gap:8px;align-items:center;padding:4px 0}
+.cn-aviso button{margin-left:auto}
+.cn-tab{width:100%;border-collapse:collapse;font-size:.92em}
+.cn-tab td,.cn-tab th{padding:4px 6px;border-bottom:1px solid #fff1;text-align:left;vertical-align:middle}
+.cn-tab img{width:80px;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+.cn-barra{position:sticky;top:56px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;background:var(--fundo,#121521);border:1px solid var(--borda);border-radius:10px;margin:6px 0}
+.cn-pl{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #fff1}
+.cn-pl .nome{flex:1}
+#cnCorpo textarea,#cnvCorpo textarea{width:100%;min-height:90px;font:inherit;color:var(--texto);background:#0d101a;border:1px solid var(--borda);border-radius:8px;padding:6px 10px}
+.ai-redes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.ai-rede{text-align:left;padding:14px;border-radius:12px}
+.ai-rede b{display:block;font-size:1.1em;margin-bottom:4px}
+.ai-rede.feito{border-color:#4caf50}
+#aiCorpo .cartao{margin:0}
+/* (1.1.0) com 11 abas: nada quebra em duas linhas; se faltar espaço, as abas rolam de lado */
+.abas{min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:thin}
+.abas button,.topo>button,#quando{white-space:nowrap}
+.topo{gap:10px}
+.abas button{padding-left:9px;padding-right:9px}
+.cn-tab a{color:var(--texto);text-decoration:none;font-weight:600}
+.cn-tab a:hover{text-decoration:underline}

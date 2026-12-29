@@ -45,9 +45,9 @@ function desenharFila() {
         if (rede === 'instagram' && ['aguardando', 'atrasado', 'erro'].includes(r.estado)) bts.push(`<button type="button" class="pri" data-fila-agora="${p.id}" data-rede="${rede}">Publicar agora</button>`);
         else if (r.estado === 'erro') bts.push(`<button type="button" class="pri" data-fila-agora="${p.id}" data-rede="${rede}">Tentar de novo</button>`);
         if (['na fila', 'agendado', 'aguardando', 'atrasado', 'erro'].includes(r.estado)) bts.push(`<button type="button" class="perigo" data-fila-cancelar="${p.id}" data-rede="${rede}">Cancelar</button>`);
-        return `<div class="fila-rede"><span class="bola ${BOLA_R[rede]}"></span> <b>${NOME_R[rede]}</b>
+        return `<div class="fila-rede"><span class="bola ${BOLA_R[rede]}"></span> <b>${p.tipo === 'video' ? 'YouTube (vídeo' + (p.playlist ? ' · 📃 ' + esc(p.playlist) : '') + ')' : NOME_R[rede]}</b>
           <span class="fila-estado e-${r.estado.replace(' ', '-')}">${ic} ${nome}</span>
-          ${r.erro ? `<span class="as-ruim">${esc(r.erro)}</span>` : ''}${r.aviso ? `<span class="cinza">· ${esc(r.aviso)}</span>` : ''}
+          ${r.erro ? `<span class="as-ruim">${esc(r.erro)}</span>` : ''}${r.aviso ? `<span class="cinza">· ${esc(r.aviso)}</span>` : ''}${r.depois && r.estado === 'na fila' ? `<span class="cinza">· tenta de novo ${fmtDH(r.depois)}</span>` : ''}
           <span class="fila-bts">${bts.join(' ')}</span></div>`;
       }).join('')}
       ${vivas.includes(p) && Object.values(p.redes).some(r => ['na fila', 'agendado', 'aguardando', 'atrasado'].includes(r.estado)) && !Object.values(p.redes).some(r => ['enviando', 'publicando'].includes(r.estado))
@@ -55,7 +55,7 @@ function desenharFila() {
       ${vivas.includes(p) ? '' : `<div class="fila-bts"><button type="button" class="as-copiar" data-fila-tirar="${p.id}">Tirar da lista</button></div>`}
     </div>`;
   $('#filaLista').innerHTML = (vivas.length ? vivas.map(cartao).join('') : `<div class="vazio"><p class="grande">📤</p><p>Nada agendado.</p>
-      <p class="cinza">No <b>✍ Assistente de post</b>, use <b>📤 Agendar</b> em cada corte (ou <b>Agendar todos</b>).</p></div>`)
+      <p class="cinza">No <b>✍ Assistente de post</b>, use <b>📤 Agendar</b> em cada corte (ou <b>Agendar todos</b>); vídeos longos, na aba <b>🎬 Vídeos</b>.</p></div>`)
     + (feitas.length ? `<details class="bloco"><summary>Já saíram ou foram canceladas (${feitas.length})</summary>${feitas.map(cartao).join('')}</details>` : '');
   $$('#filaLista [data-fila-link]').forEach(b => b.onclick = () => pedir('abrir', { url: b.dataset.filaLink }));
   $$('#filaLista [data-fila-agora]').forEach(b => b.onclick = async () => {

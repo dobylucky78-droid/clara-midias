@@ -51,6 +51,8 @@ namespace ClaraMidias
         // de onde vem o acesso: primeiro a Secretaria, depois o MiguelAngelus
         static (string fonte, string cliente, string segredo, string refresh)? Credencial()
         {
+            // (1.1.0) só a conta principal (a da paróquia) usa a nuvem da paróquia; as outras contas não leem nem gravam nada lá
+            if (!Program.ContaPrincipal) return null;
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             foreach (var (pasta, nome) in new[] { ("SecretariaMiguelAngelus", "Secretaria"), ("MiguelAngelus", "MiguelAngelus") })
             {

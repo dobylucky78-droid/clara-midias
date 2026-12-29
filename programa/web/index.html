@@ -30,11 +30,14 @@
 <!-- barra do alto (fica presa no topo ao rolar) -->
 <header class="topo">
   <button type="button" class="marca" id="btnSobre" title="Sobre o Clara Mídias"><img src="icone.svg" alt=""> <b>Clara</b>&nbsp;Mídias</button>
+  <button type="button" id="btnConta" class="conta-sel" title="Contas: a da paróquia e outras (cada uma com as suas redes)" hidden>👤 <span id="contaNome"></span> ▾</button>
   <nav class="abas">
     <button type="button" data-aba="painel" class="sel">📊 Painel</button>
     <button type="button" data-aba="inteligencia">🧠 Inteligência</button>
-    <button type="button" data-aba="assistente">✍ Assistente de post</button>
+    <button type="button" data-aba="assistente" title="Assistente de post">✍ Assistente</button>
     <button type="button" data-aba="lives">📺 Lives</button>
+    <button type="button" data-aba="videos" data-so-master>🎬 Vídeos</button>
+    <button type="button" data-aba="canal" data-so-master>🛠 Canal<span id="canalN" class="contador" hidden></span></button>
     <button type="button" data-aba="fila" data-so-master>📤 Publicações<span id="filaN" class="contador" hidden></span></button>
     <button type="button" data-aba="comentarios" data-so-master>💬 Comentários<span id="comentN" class="contador" hidden></span></button>
     <button type="button" data-aba="conexoes" data-so-master>🔌 Conexões</button>
@@ -184,6 +187,34 @@
     <div id="iPublico"></div>
   </section>
 
+  <!-- ============ 🎬 VÍDEOS LONGOS DO YOUTUBE (1.1.0) ============ -->
+  <section class="aba" data-aba="videos" hidden>
+    <div class="intro">
+      <h1>🎬 Vídeos para o YouTube</h1>
+      <p class="cinza">Tutoriais, Missas editadas, vídeos da Pascom: escolha os arquivos (ou um <b>lote</b> já preparado), confira título, descrição, tags,
+        playlist, capa e legendas, e mande para a fila. Os públicos sobem até 20 h antes e o próprio YouTube publica na hora marcada;
+        se o canal chegar ao limite do dia, o Clara Mídias continua no dia seguinte sozinho.</p>
+      <div class="botoes" style="justify-content:flex-start">
+        <button type="button" id="vdAbrir" class="pri">➕ Escolher vídeos…</button>
+        <button type="button" id="vdLote">📂 Abrir lote (.json)…</button>
+        <button type="button" id="vdPlaylists" title="Reler as playlists do canal">📃 Playlists do canal</button>
+      </div>
+    </div>
+    <div id="vdComum"></div>
+    <div id="vdLista"></div>
+  </section>
+
+  <!-- ============ 🛠 CANAL DO YOUTUBE (1.1.0) ============ -->
+  <section class="aba" data-aba="canal" hidden>
+    <div class="intro">
+      <h1>🛠 Canal do YouTube</h1>
+      <p class="cinza">Manutenção do canal desta conta: o "sobre" do canal, as playlists, as seções da página do canal e os vídeos (um a um ou vários de uma vez),
+        com avisos do que pode melhorar. Tudo muda direto no YouTube. Cota da API: ler gasta pouco; cada vídeo, playlist ou seção alterada gasta 50 dos 10.000 do dia.</p>
+      <div class="botoes" style="justify-content:flex-start"><button type="button" id="cnLer" class="pri">⟳ Ler o canal</button> <span id="cnLido" class="cinza"></span></div>
+    </div>
+    <div id="cnCorpo"></div>
+  </section>
+
   <!-- ============ PUBLICAÇÕES — fila (0.1.9) ============ -->
   <section class="aba" data-aba="fila" hidden>
     <div class="intro">
@@ -267,7 +298,7 @@
   <section class="aba" data-aba="conexoes" hidden>
     <div class="intro">
       <h1>🔌 Conexões</h1>
-      <p class="cinza">As contas da paróquia que o Clara Mídias lê. O acesso fica cifrado neste computador; nada é publicado ou alterado nesta versão.</p>
+      <p class="cinza">As redes desta conta. O acesso fica cifrado neste computador; o Clara Mídias só publica ou altera algo quando você manda (fila 📤, 🎬 Vídeos, 🛠 Canal).</p>
     </div>
 
     <div class="conexoes">
@@ -283,7 +314,7 @@
             </div>
           </li>
           <li id="ytPasso2">
-            <b>Entrar com a conta do canal</b> — no navegador, escolha a conta do canal da paróquia e marque as <b>duas</b> permissões (ver o YouTube e ver os relatórios do Analytics).
+            <b>Entrar com a conta do canal</b> — no navegador, escolha a conta dona do canal e marque as <b>duas</b> permissões (ver o YouTube e ver os relatórios do Analytics).
             <div class="botoes">
               <button type="button" id="ytConectar" class="pri">Conectar o YouTube</button>
               <button type="button" id="ytDesconectar" class="perigo" hidden>Desconectar</button>
@@ -498,6 +529,38 @@
   </div>
 </div>
 
+<!-- (1.1.0) 🛠 editar vídeos do canal (um ou vários) -->
+<div id="dlgCnVideos" class="modal" hidden>
+  <div class="modal-caixa larga">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <h2 id="cnvTitulo">Editar vídeos</h2>
+    <div id="cnvCorpo"></div>
+  </div>
+</div>
+
+<!-- (1.1.0) 🧭 assistente da conta: ligar pelo menos uma rede -->
+<div id="dlgAssist" class="modal" hidden>
+  <div class="modal-caixa larga">
+    <h2 id="aiTitulo">🧭 Vamos preparar esta conta</h2>
+    <div id="aiCorpo"></div>
+    <div class="botoes" id="aiBotoes"></div>
+  </div>
+</div>
+
+<!-- (1.1.0) contas separadas -->
+<div id="dlgContas" class="modal" hidden>
+  <div class="modal-caixa">
+    <button type="button" class="fechar" data-fechar>✕</button>
+    <h2>👤 Contas</h2>
+    <p class="dica">Cada conta tem as próprias redes (YouTube, Facebook, Instagram, TikTok), números, fila de publicação e ajustes.
+      A da paróquia é a principal: só ela usa a nuvem da paróquia (agenda da Secretaria, Lives, Clientes, site).
+      Enquanto o Clara Mídias estiver aberto, <b>todas as contas</b> continuam coletando e publicando no horário — não precisa abrir cada uma.</p>
+    <div id="contasLista"></div>
+    <div class="rel-linha"><label>Conta nova <input type="text" id="contaNova" maxlength="40" placeholder="ex.: MiguelAngelus"></label>
+      <button type="button" id="contaCriar" class="pri">➕ Criar</button></div>
+  </div>
+</div>
+
 <div id="dlgModo" class="modal" hidden>
   <div class="modal-caixa">
     <h2>Como este computador vai usar o Clara Mídias?</h2>
@@ -517,6 +580,8 @@
 <script src="relatorio.js"></script>
 <script src="assistente.js"></script>
 <script src="publicar.js"></script>
+<script src="videos.js"></script>
+<script src="canal.js"></script>
 <script src="lives.js"></script>
 </body>
 </html>

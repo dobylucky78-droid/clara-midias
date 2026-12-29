@@ -24,7 +24,7 @@ namespace ClaraMidias
 
         public Principal()
         {
-            Text = "Clara Mídias " + Program.Versao + (Program.Demo ? " — demonstração" : "");
+            Text = "Clara Mídias " + Program.Versao + (Program.ContaPrincipal && Contas.Lista().Count == 1 ? "" : " — " + Contas.NomeDe(Program.ContaId)) + (Program.Demo ? " — demonstração" : "");
             BackColor = Fundo;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             ClientSize = new Size(1360, 880); MinimumSize = new Size(1000, 680);
@@ -37,7 +37,13 @@ namespace ClaraMidias
             // (0.1.9) fila de publicação: relógio de 30 s; avisos; fechar com post do Instagram esperando → bandeja
             Publicador.Notificar = (t, x) => { if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => Notificar(t, x))); };
             Publicador.Mudou = () => { if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => Enviar(new { tipo = "fila" }))); };
-            relogio.Tick += (s, e) => { if (Modo.Cliente) return; Publicador.ManterAcordado(); _ = Publicador.Processar(); if (++ticks % 10 == 1) _ = Infantil.Varrer(); };   // (23/12/2026) 🧸 pedidos do Studio a cada 5 min
+            relogio.Tick += (s, e) =>
+            {
+                if (++ticks % 4 == 0) Rotina.ConferirFundos();   // (1.1.0) as outras contas continuam trabalhando no fundo
+                if (Modo.Cliente) return;
+                Publicador.ManterAcordado(); _ = Publicador.Processar();
+                if (Program.ContaPrincipal && ticks % 10 == 1) _ = Infantil.Varrer();   // (23/12/2026) 🧸 pedidos do Studio a cada 5 min
+            };
             relogio.Start();
             FormClosing += AoFechar;
         }
@@ -141,6 +147,10 @@ namespace ClaraMidias
         {
             versao = Program.Versao,
             demo = Program.Demo,
+            // (1.1.0) contas separadas
+            conta = new { id = Program.ContaId, nome = Contas.NomeDe(Program.ContaId), principal = Program.ContaPrincipal },
+            contas = Contas.Lista().Select(c => new { id = c.Id, nome = c.Nome, principal = c.Id == Program.IdPrincipal, atual = c.Id == Program.ContaId,
+                fundo = c.Id != Program.ContaId && Travas.Existe(Travas.Fundo(c.Id)), outraJanela = c.Id != Program.ContaId && Travas.Existe(Travas.Tela(c.Id)) }).ToList(),
             modo = Modo.Atual,   // (1.0.0) master | cliente | "" (ainda não escolhido)
             nuvem = new { fonte = Program.Demo ? null : Agenda.FonteDisponivel, propria = NuvemPropria.Conectado, conta = NuvemPropria.Conta, temCliente = NuvemPropria.TemCliente },
             pacote = Pacote.Estado(),
@@ -188,7 +198,8 @@ namespace ClaraMidias
 
         // (1.0.0) no modo Cliente nada fala com as redes: coleta, publicação, comentários e conexões ficam só no Master
         static readonly string[] SoMaster = { "metaSegredo", "metaConectar", "metaConfigPublicar", "metaEscolher", "metaColetar", "acompanhar", "comentariosLer",
-            "publicarAgendar", "publicarCancelar", "publicarAgora", "publicarMudarHora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar", "r2Definir", "r2Tirar" };
+            "publicarAgendar", "publicarCancelar", "publicarAgora", "publicarMudarHora", "storiesColetar", "ytUsarCast", "ytArquivoCliente", "ytConectar", "ytColetar", "retencao", "ttApp", "ttConectar", "ttColetar", "r2Definir", "r2Tirar",
+            "videosAgendar", "ytPlaylists", "canalLer", "canalSalvar", "canalVideos", "canalPlCriar", "canalPlEditar", "canalPlApagar", "canalPlTirar", "canalSecaoCriar", "canalSecaoApagar" };
 
         async Task<object> Tratar(string tipo, JsonNode m)
         {
@@ -253,20 +264,8 @@ namespace ClaraMidias
                         // de hora em hora: relê os posts das últimas 72 h e diz em que redes saiu publicação nova
                         if (coletando || Program.Demo) return new { relidos = 0, novos = new string[0] };
                         coletando = true;
-                        var novos = new System.Collections.Generic.List<string>(); int relidos = 0;
-                        try
-                        {
-                            try { var (n, novo) = await YouTube.AtualizarRecentes(); relidos += n; if (novo) novos.Add("youtube"); } catch (ErroUsuario e) { Registro.Info("acompanhar YouTube: " + e.Message); }
-                            foreach (var rede in new[] { "facebook", "instagram" })
-                            {
-                                if (rede == "instagram" && !Meta.TemInstagram) continue;
-                                try { var (n, novo) = await Meta.AtualizarRecentes(rede); relidos += n; if (novo) novos.Add(rede); } catch (ErroUsuario e) { Registro.Info("acompanhar " + rede + ": " + e.Message); }
-                            }
-                            if (TikTok.Conectado) try { var (n, novo) = await TikTok.AtualizarRecentes(); relidos += n; if (novo) novos.Add("tiktok"); } catch (ErroUsuario e) { Registro.Info("acompanhar tiktok: " + e.Message); }
-                        }
+                        try { var (relidos, novos) = await Rotina.Acompanhar(); return new { relidos, novos }; }
                         finally { coletando = false; }
-                        Registro.Info($"acompanhamento: {relidos} publicações recentes relidas" + (novos.Count > 0 ? "; novas em " + string.Join(", ", novos) : ""));
-                        return new { relidos, novos };
                     }
                 // metas do mês, alertas já vistos e avisos já mandados (preferencias.json, só neste computador)
                 case "prefs":
@@ -355,6 +354,68 @@ namespace ClaraMidias
                         if (caminho != null) { Registro.Info("relatório salvo: " + caminho); if (Environment.GetEnvironmentVariable("MIDIAS_RELATORIO_DIR") == null) try { Process.Start(new ProcessStartInfo(caminho) { UseShellExecute = true }); } catch { } }
                         return caminho;
                     }
+
+                // ---------------------------------------------------------------- (1.1.0) contas separadas
+                case "contaCriar": { var c = Contas.Criar(S(m, "nome")); Rotina.AbrirFundo(c.Id); return Estado(); }
+                case "contaRenomear": Contas.Renomear(S(m, "id"), S(m, "nome")); Text = "Clara Mídias " + Program.Versao + " — " + Contas.NomeDe(Program.ContaId); return Estado();
+                case "contaTirar": Contas.Tirar(S(m, "id")); return Estado();
+                case "contaTrocar":
+                    {
+                        var id = S(m, "id");
+                        if (id == Program.ContaId) return Estado();
+                        if (Contas.Lista().All(c => c.Id != id)) throw new ErroUsuario("conta não encontrada");
+                        if (Travas.Existe(Travas.Tela(id))) throw new ErroUsuario("esta conta já está aberta em outra janela do Clara Mídias");
+                        // abre a outra conta numa janela nova e fecha esta; esta conta passa a trabalhar no fundo (a janela nova cuida disso)
+                        Process.Start(new ProcessStartInfo(Environment.ProcessPath ?? Application.ExecutablePath) { Arguments = "--conta " + id, UseShellExecute = false });
+                        Registro.Info("trocando para a conta " + Contas.NomeDe(id));
+                        sairDeVez = true; BeginInvoke(new Action(Close));
+                        return true;
+                    }
+
+                // ---------------------------------------------------------------- (1.1.0) 🎬 vídeos longos do YouTube
+                case "ytPlaylists": return Program.Demo || YouTube.Conectado ? await YouTube.Playlists(m["reler"]?.GetValue<bool>() == true) : new System.Collections.Generic.List<YouTube.Playlist>();
+                case "videosAbrir":
+                    {
+                        using var dlg = new OpenFileDialog { Title = "Vídeos para o YouTube", Filter = "Vídeos (*.mp4;*.mov;*.mkv;*.webm)|*.mp4;*.mov;*.mkv;*.webm", Multiselect = true };
+                        if (dlg.ShowDialog(this) != DialogResult.OK) return new string[0];
+                        return Videos.Descrever(dlg.FileNames);
+                    }
+                case "videosArquivo":
+                    {
+                        var leg = S(m, "tipo") == "legendas";
+                        using var dlg = new OpenFileDialog { Title = leg ? "Legendas (.srt ou .vtt)" : "Capa (imagem JPG ou PNG, até 2 MB)", Filter = leg ? "Legendas (*.srt;*.vtt)|*.srt;*.vtt" : "Imagens (*.jpg;*.jpeg;*.png)|*.jpg;*.jpeg;*.png" };
+                        return dlg.ShowDialog(this) == DialogResult.OK ? dlg.FileName : null;
+                    }
+                case "videosLote":
+                    {
+                        using var dlg = new OpenFileDialog { Title = "Lote de vídeos (arquivo .json preparado)", Filter = "Lote de vídeos (*.json)|*.json" };
+                        if (dlg.ShowDialog(this) != DialogResult.OK) return null;
+                        return Videos.LerLote(dlg.FileName);
+                    }
+                case "videosAgendar": return Videos.Agendar(m["itens"] as JsonArray ?? new JsonArray());
+                case "videosCapa": return Videos.Miniatura(S(m, "arquivo"));
+
+                // ---------------------------------------------------------------- (1.1.0) 🛠 manutenção do canal do YouTube
+                case "canalLer": return await YouTube.LerCanal(Andamento);
+                case "canalSalvar": await YouTube.SalvarCanal(S(m, "descricao"), S(m, "palavras"), S(m, "pais"), S(m, "idioma"), S(m, "trailer")); return true;
+                case "canalVideos":
+                    {
+                        System.Collections.Generic.List<string> Lista(string k) => m[k] is JsonArray a ? a.Select(x => (string)x).ToList() : null;
+                        string T(string k) => m[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+                        var mud = new YouTube.MudancaVideo
+                        {
+                            Titulo = T("titulo"), Descricao = T("descricao"), Categoria = T("categoria"), Idioma = T("idioma"), Privacidade = T("privacidade"),
+                            Tags = Lista("tags"), TagsPor = Lista("tagsPor"), TagsTirar = Lista("tagsTirar"), TrocarDe = T("trocarDe"), TrocarPor = T("trocarPor"),
+                            Rodape = T("rodape"), Playlist = T("playlist"),
+                        };
+                        return await YouTube.EditarVideos(Lista("ids") ?? new System.Collections.Generic.List<string>(), mud, Andamento);
+                    }
+                case "canalPlCriar": return await YouTube.CriarPlaylist(S(m, "titulo"), S(m, "descricao"), S(m, "privacidade"));
+                case "canalPlEditar": await YouTube.EditarPlaylist(S(m, "id"), S(m, "titulo"), S(m, "descricao"), S(m, "privacidade")); return true;
+                case "canalPlApagar": await YouTube.ApagarPlaylist(S(m, "id")); return true;
+                case "canalPlTirar": await YouTube.TirarDaPlaylist(S(m, "item")); return true;
+                case "canalSecaoCriar": await YouTube.CriarSecao(S(m, "playlist")); return true;
+                case "canalSecaoApagar": await YouTube.ApagarSecao(S(m, "id")); return true;
 
                 case "ytUsarCast": YouTube.UsarClienteDoCast(); return Estado();
                 case "ytArquivoCliente":

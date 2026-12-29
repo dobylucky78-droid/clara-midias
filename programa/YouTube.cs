@@ -23,7 +23,7 @@ using System.Threading.Tasks;
 
 namespace ClaraMidias
 {
-    static class YouTube
+    static partial class YouTube
     {
         // (0.1.4) youtube.force-ssl: o Google só deixa ler os comentários do canal (commentThreads com
         // allThreadsRelatedToChannelId) com esse escopo; é opcional — sem ele o resto funciona e só os comentários avisam.
@@ -224,19 +224,22 @@ namespace ClaraMidias
 
         static string Limpar(string s, int max) { s = (s ?? "").Replace("<", "").Replace(">", "").Trim(); return s.Length > max ? s[..max] : s; }
 
-        public static async Task<(string id, string link)> EnviarShort(Publicacao p, DateTime? agendar)
+        public static Task<(string id, string link)> EnviarShort(Publicacao p, DateTime? agendar) => EnviarVideo(p, agendar);
+
+        // (1.1.0) vídeo longo também: quem pode ver (público, não listado, privado), categoria, idioma e o aviso de conteúdo sintético
+        public static async Task<(string id, string link)> EnviarVideo(Publicacao p, DateTime? agendar)
         {
             var tam = new FileInfo(p.Corte).Length;
             var tags = new JsonArray(); int total = 0;
             foreach (var t in (p.Tags ?? "").Split(',').Select(x => x.Trim()).Where(x => x != ""))
             { if (total + t.Length + 2 > 480) break; tags.Add(t); total += t.Length + 2; }
-            var status = new JsonObject { ["privacyStatus"] = agendar != null ? "private" : "public", ["selfDeclaredMadeForKids"] = p.ParaCriancas };
+            var priv = p.Privacidade is "unlisted" or "private" ? p.Privacidade : "public";
+            var status = new JsonObject { ["privacyStatus"] = agendar != null ? "private" : priv, ["selfDeclaredMadeForKids"] = p.ParaCriancas };
             if (agendar != null) status["publishAt"] = agendar.Value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", ci);
-            var corpo = new JsonObject
-            {
-                ["snippet"] = new JsonObject { ["title"] = Limpar(p.Titulo ?? p.Nome, 100), ["description"] = Limpar(p.DescYt, 4900), ["tags"] = tags, ["categoryId"] = "22" },
-                ["status"] = status,
-            };
+            if (p.Sintetico) status["containsSyntheticMedia"] = true;
+            var snip = new JsonObject { ["title"] = Limpar(p.Titulo ?? p.Nome, 100), ["description"] = Limpar(p.DescYt, 4900), ["tags"] = tags, ["categoryId"] = string.IsNullOrEmpty(p.Categoria) ? "22" : p.Categoria };
+            if (!string.IsNullOrEmpty(p.Idioma)) { snip["defaultLanguage"] = p.Idioma; snip["defaultAudioLanguage"] = p.Idioma; }
+            var corpo = new JsonObject { ["snippet"] = snip, ["status"] = status };
             // 1) abrir a sessão de envio
             var ini = new HttpRequestMessage(HttpMethod.Post, "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status")
             { Content = new StringContent(corpo.ToJsonString(), Encoding.UTF8, "application/json") };
@@ -244,7 +247,7 @@ namespace ClaraMidias
             ini.Headers.TryAddWithoutValidation("X-Upload-Content-Length", tam.ToString(ci));
             ini.Headers.TryAddWithoutValidation("X-Upload-Content-Type", "video/mp4");
             var r0 = await http.SendAsync(ini);
-            if (!r0.IsSuccessStatusCode) throw new ErroUsuario(Explicar(await r0.Content.ReadAsStringAsync(), (int)r0.StatusCode, false, "upload"));
+            if (!r0.IsSuccessStatusCode) throw ErroDoEnvio(await r0.Content.ReadAsStringAsync(), (int)r0.StatusCode);
             var sessao = r0.Headers.Location ?? throw new ErroUsuario("o YouTube não abriu o envio (tente de novo)");
             // 2) mandar o arquivo
             using var fs = new FileStream(p.Corte, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -254,10 +257,107 @@ namespace ClaraMidias
             put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await Acesso());
             var r1 = await httpEnvio.SendAsync(put);
             var texto = await r1.Content.ReadAsStringAsync();
-            if (!r1.IsSuccessStatusCode) throw new ErroUsuario(Explicar(texto, (int)r1.StatusCode, false, "upload"));
+            if (!r1.IsSuccessStatusCode) throw ErroDoEnvio(texto, (int)r1.StatusCode);
             var id = (string)JsonNode.Parse(texto)?["id"] ?? throw new ErroUsuario("o YouTube não devolveu o vídeo enviado");
-            Registro.Info($"YouTube: enviado {id} ({(agendar != null ? "agendado para " + agendar.Value.ToString("dd/MM HH:mm") : "público")})");
-            return (id, p.ParaCriancas ? "https://www.youtube.com/watch?v=" + id : "https://www.youtube.com/shorts/" + id);
+            Registro.Info($"YouTube: enviado {id} ({(agendar != null ? "agendado para " + agendar.Value.ToString("dd/MM HH:mm") : priv)})");
+            return (id, p.ParaCriancas || p.Tipo == "video" ? "https://www.youtube.com/watch?v=" + id : "https://www.youtube.com/shorts/" + id);
+        }
+
+        // (1.1.0) cota do dia (da API) ou limite de envios do canal: não é erro do vídeo — tenta de novo no dia seguinte
+        static Exception ErroDoEnvio(string texto, int status)
+        {
+            string motivo = ""; try { motivo = (string)JsonNode.Parse(texto)?["error"]?["errors"]?[0]?["reason"] ?? ""; } catch { }
+            if (motivo == "quotaExceeded") return new ErroCota("a cota diária da API do YouTube acabou — o Clara Mídias tenta de novo amanhã cedo");
+            if (motivo == "uploadLimitExceeded") return new ErroCota("o canal chegou ao limite de envios do dia no YouTube — o Clara Mídias tenta de novo amanhã cedo");
+            return new ErroUsuario(Explicar(texto, status, false, "upload"));
+        }
+
+        static async Task<JsonNode> Mandar(HttpMethod metodo, string url, JsonNode corpo, string onde)
+        {
+            var req = new HttpRequestMessage(metodo, url) { Content = new StringContent(corpo.ToJsonString(), Encoding.UTF8, "application/json") };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await Acesso());
+            var r = await http.SendAsync(req);
+            var texto = await r.Content.ReadAsStringAsync();
+            if (!r.IsSuccessStatusCode)
+            {
+                string motivo = ""; try { motivo = (string)JsonNode.Parse(texto)?["error"]?["errors"]?[0]?["reason"] ?? ""; } catch { }
+                if (motivo == "quotaExceeded") throw new ErroCota("a cota diária da API do YouTube acabou");
+                throw new ErroUsuario(Explicar(texto, (int)r.StatusCode, false, onde));
+            }
+            return texto.Length > 0 ? JsonNode.Parse(texto) : null;
+        }
+
+        // ---------------------------------------------------------------- (1.1.0) playlists
+        public sealed class Playlist { public string Id { get; set; } = ""; public string Titulo { get; set; } = ""; public long Videos { get; set; } public string Privacidade { get; set; } = ""; }
+        static List<Playlist> playlists; static DateTime playlistsLidas;
+
+        public static async Task<List<Playlist>> Playlists(bool reler = false)
+        {
+            if (Program.Demo) return new List<Playlist> { new Playlist { Id = "PLdemo1", Titulo = "Primeiros passos", Videos = 10 }, new Playlist { Id = "PLdemo2", Titulo = "Clara Mídias", Videos = 3 } };
+            if (!reler && playlists != null && DateTime.Now - playlistsLidas < TimeSpan.FromMinutes(30)) return playlists;
+            var l = new List<Playlist>(); string pagina = null;
+            do
+            {
+                var d = await Chamar(Api + "playlists?part=snippet,contentDetails,status&mine=true&maxResults=50" + (pagina == null ? "" : "&pageToken=" + pagina));
+                foreach (var it in d?["items"]?.AsArray() ?? new JsonArray())
+                    l.Add(new Playlist { Id = (string)it["id"], Titulo = (string)it["snippet"]?["title"] ?? "", Videos = L(it["contentDetails"]?["itemCount"]), Privacidade = (string)it["status"]?["privacyStatus"] ?? "" });
+                pagina = (string)d?["nextPageToken"];
+            } while (pagina != null && l.Count < 500);
+            playlists = l; playlistsLidas = DateTime.Now;
+            return l;
+        }
+
+        // acha a playlist pelo id ou pelo nome (sem diferença de maiúsculas); se não existir, cria (pública)
+        public static async Task<string> AdicionarNaPlaylist(string videoId, string nomeOuId)
+        {
+            nomeOuId = (nomeOuId ?? "").Trim();
+            if (nomeOuId == "") return null;
+            var l = await Playlists();
+            var pl = l.FirstOrDefault(x => x.Id == nomeOuId) ?? l.FirstOrDefault(x => string.Equals(x.Titulo.Trim(), nomeOuId, StringComparison.CurrentCultureIgnoreCase));
+            if (pl == null)
+            {
+                var nova = await Mandar(HttpMethod.Post, Api + "playlists?part=snippet,status", new JsonObject
+                {
+                    ["snippet"] = new JsonObject { ["title"] = Limpar(nomeOuId, 150) },
+                    ["status"] = new JsonObject { ["privacyStatus"] = "public" },
+                }, "playlists.insert");
+                pl = new Playlist { Id = (string)nova?["id"] ?? throw new ErroUsuario("o YouTube não criou a playlist"), Titulo = nomeOuId, Privacidade = "public" };
+                playlists?.Add(pl);
+                Registro.Info("YouTube: playlist nova \"" + nomeOuId + "\"");
+            }
+            await Mandar(HttpMethod.Post, Api + "playlistItems?part=snippet", new JsonObject
+            {
+                ["snippet"] = new JsonObject { ["playlistId"] = pl.Id, ["resourceId"] = new JsonObject { ["kind"] = "youtube#video", ["videoId"] = videoId } },
+            }, "playlistItems.insert");
+            pl.Videos++;
+            Registro.Info($"YouTube: vídeo {videoId} na playlist \"{pl.Titulo}\"");
+            return pl.Titulo;
+        }
+
+        // ---------------------------------------------------------------- (1.1.0) legendas (arquivo .srt ou .vtt)
+        public static async Task EnviarLegendas(string videoId, string arquivo, string idioma)
+        {
+            var meta = new JsonObject
+            {
+                ["snippet"] = new JsonObject { ["videoId"] = videoId, ["language"] = string.IsNullOrEmpty(idioma) ? "pt-BR" : idioma, ["name"] = "Português", ["isDraft"] = false },
+            };
+            var limite = "clara" + Guid.NewGuid().ToString("N");
+            var conteudo = new MultipartContent("related", limite);
+            var parte1 = new StringContent(meta.ToJsonString(), Encoding.UTF8, "application/json");
+            var parte2 = new ByteArrayContent(await File.ReadAllBytesAsync(arquivo));
+            parte2.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            conteudo.Add(parte1); conteudo.Add(parte2);
+            var req = new HttpRequestMessage(HttpMethod.Post, "https://www.googleapis.com/upload/youtube/v3/captions?uploadType=multipart&part=snippet") { Content = conteudo };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await Acesso());
+            var r = await http.SendAsync(req);
+            if (!r.IsSuccessStatusCode)
+            {
+                var texto = await r.Content.ReadAsStringAsync();
+                string motivo = ""; try { motivo = (string)JsonNode.Parse(texto)?["error"]?["errors"]?[0]?["reason"] ?? ""; } catch { }
+                if (motivo == "quotaExceeded") throw new ErroCota("a cota diária da API do YouTube acabou");
+                throw new ErroUsuario(Explicar(texto, (int)r.StatusCode, false, "captions"));
+            }
+            Registro.Info("YouTube: legendas em " + videoId);
         }
 
         // capa: só depois de o YouTube terminar de processar o vídeo. Devolve false se ainda não deu (tentar depois).

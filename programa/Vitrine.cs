@@ -105,6 +105,7 @@ namespace ClaraMidias
                 var json = JsonSerializer.Serialize(new { gerado = DateTime.Now, lista = l }, js);
                 File.WriteAllText(Arquivo + ".novo", json); File.Move(Arquivo + ".novo", Arquivo, true);
                 if (Program.Demo || Environment.GetEnvironmentVariable("MIDIAS_SEM_NUVEM") == "1") { ErroNuvem = "cópia de teste: não grava na nuvem"; return; }
+                if (!Program.ContaPrincipal) { ErroNuvem = "esta conta não usa a nuvem da paróquia (a lista fica só neste computador)"; return; }   // (1.1.0)
                 await Agenda.GravarNaNuvem("Midias", "redes-publicas.json", json);
                 EnviadoNuvem = DateTime.Now; ErroNuvem = "";
                 Registro.Info($"🌐 vitrine do site: {l.Count} postagens públicas na nuvem");
