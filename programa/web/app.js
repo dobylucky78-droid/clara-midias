@@ -212,6 +212,7 @@ async function receber(sozinho) {
 }
 function desenharNuvem() {
   if (!EST) return;
+  desenharVitrine();
   const n = EST.nuvem || {}, pk = EST.pacote || {};
   const quando = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   // Master (Conexões)
@@ -256,6 +257,44 @@ const entrarNuvem = async tipo => {
 $('#nvConectar').onclick = () => entrarNuvem('nuvemConectar');
 $('#nvArquivo').onclick = () => entrarNuvem('nuvemArquivoCliente');
 $('#nvDesconectar').onclick = async () => { if (!confirm('Desligar este computador da nuvem da paróquia?')) return; try { EST = await pedir('nuvemDesconectar'); desenharNuvem(); } catch (e) { aviso(e.message, true); } };
+// (30/12/2026) 📱 vitrine das contas que não são a principal: o Drive DESTA conta, para o site do Clara Press
+function desenharVitrine() {
+  const c = $('#vtCartao'); if (!c || !EST?.conta) return;
+  c.hidden = EST.conta.principal || EST.modo === 'cliente'; if (c.hidden) return;
+  const v = EST.vitrine || {}, n = EST.nuvem || {};
+  const quando = d => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  const st = $('#vtStatus');
+  if (!v.drive) { st.textContent = '○ O Google Drive desta conta ainda não está ligado: o site não recebe as redes'; st.className = 'status falta'; }
+  else if (v.erro) { st.textContent = '⚠ ' + v.erro; st.className = 'status falta'; }
+  else if (v.enviado) { st.textContent = '● ' + (v.total || 0) + ' postagens no Drive' + (v.contaDrive ? ' de ' + v.contaDrive : '') + ': ' + quando(v.enviado); st.className = 'status ok'; }
+  else { st.textContent = '● Drive ligado' + (v.contaDrive ? ' (' + v.contaDrive + ')' : '') + '; a lista vai depois da próxima coleta ou em ⬆ Mandar agora'; st.className = 'status ok'; }
+  $('#vtExplica').innerHTML = v.drive ? '' : n.temCliente
+    ? 'Clique em <b>Ligar ao Google Drive desta conta</b> e, no navegador, escolha a <b>conta Google destas redes</b> (não a da paróquia) e deixe marcada a permissão do Google Drive.'
+    : 'Primeiro escolha o <b>arquivo JSON do Google Cloud</b> (o ID do cliente de "App para computador"). Depois entre com a conta Google destas redes.';
+  $('#vtCodigoCaixa').hidden = !v.codigo; $('#vtCodigo').textContent = v.codigo || '';
+  $('#vtConectar').hidden = !!v.drive || !n.temCliente; $('#vtArquivo').hidden = !!v.drive;
+  $('#vtMandar').hidden = !v.drive; $('#vtDesligar').hidden = !v.drive;
+}
+const mandarVitrine = async () => {
+  try { EST = await trabalhar('Mandando a lista das redes para o Drive desta conta…', () => pedir('vitrineMandar')); desenharVitrine(); aviso(EST.vitrine?.erro || 'Lista das redes no Drive desta conta.', !!EST.vitrine?.erro); }
+  catch (e) { aviso(e.message, true); }
+};
+const ligarVitrine = async tipo => {
+  try {
+    EST = await trabalhar('Termine o login no navegador: escolha a conta Google destas redes e deixe marcada a permissão do Google Drive…', () => pedir(tipo));
+    desenharVitrine();
+    if (EST.vitrine?.drive) await mandarVitrine();
+  } catch (e) { aviso(e.message, true); EST = await pedir('estado').catch(() => EST); desenharVitrine(); }
+};
+$('#vtConectar').onclick = () => ligarVitrine('nuvemConectar');
+$('#vtArquivo').onclick = () => ligarVitrine('nuvemArquivoCliente');
+$('#vtMandar').onclick = mandarVitrine;
+$('#vtCopiar').onclick = async () => { try { await navigator.clipboard.writeText($('#vtCodigo').textContent); aviso('Código da vitrine copiado. Cole no Clara Press: ⚙ Dados do site › 📱 Nas redes.'); } catch (e) { aviso('Não deu para copiar: selecione o código e use Ctrl+C.', true); } };
+$('#vtDesligar').onclick = async () => {
+  if (!confirm('Desligar o Google Drive desta conta?\n\nO site para de receber as postagens novas das redes (o que já está no site continua). O arquivo no Drive não é apagado.')) return;
+  try { EST = await pedir('nuvemDesconectar'); desenharVitrine(); } catch (e) { aviso(e.message, true); }
+};
+(function esperarVitrine() { if (!EST?.conta) return setTimeout(esperarVitrine, 400); desenharVitrine(); })();
 function dadosRede(r = REDE) { return r === 'youtube' ? YT : r === 'facebook' ? META?.fb : r === 'tiktok' ? META?.tt : META?.ig; }
 function mostrarQuando() { const d = dadosRede(); $('#quando').textContent = d?.coletado ? 'Coletado ' + haQuanto(d.coletado) : ''; }
 $('#btnColetar').onclick = () => coletar(false);

@@ -166,6 +166,12 @@ namespace ClaraMidias
             using var req = new HttpRequestMessage(m, url) { Content = c };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tok);
             var r = await http.SendAsync(req); var t = await r.Content.ReadAsStringAsync();
+            // (30/12/2026) API desligada no projeto do Google Cloud: diz o que fazer, com o número do projeto
+            if ((int)r.StatusCode == 403 && (t.Contains("SERVICE_DISABLED") || t.Contains("accessNotConfigured") || t.Contains("has not been used")))
+            {
+                var proj = System.Text.RegularExpressions.Regex.Match(t, @"project (\d+)").Groups[1].Value;
+                throw new ErroUsuario("a Google Drive API não está ativada no projeto do Google Cloud" + (proj != "" ? " " + proj : "") + ": no console do Google Cloud, APIs e serviços › Biblioteca › Google Drive API › Ativar; espere 2 minutos e tente de novo");
+            }
             if (!r.IsSuccessStatusCode) throw new ErroUsuario($"Google Drive ({(int)r.StatusCode}): " + (t.Length > 200 ? t[..200] : t));
             return JsonNode.Parse(t);
         }

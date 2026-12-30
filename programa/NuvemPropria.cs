@@ -60,6 +60,13 @@ namespace ClaraMidias
         static (string id, string seg)? ClienteDisponivel()
         {
             if (cliente != null) return cliente;
+            // (30/12/2026) conta que não é a principal: o projeto do Google Cloud DELA (o do YouTube desta conta), nunca o do Cast
+            // (que é o da paróquia)
+            if (!Program.ContaPrincipal)
+            {
+                var ytc = YouTube.ClienteAtual;
+                return ytc.id != null && ytc.id.EndsWith(".apps.googleusercontent.com") ? ytc : null;
+            }
             try
             {
                 var arq = Path.Combine(YouTube.PastaCast, "youtube.dat");
@@ -96,7 +103,7 @@ namespace ClaraMidias
                           "&client_id=" + Uri.EscapeDataString(cl.id) + "&redirect_uri=" + Uri.EscapeDataString(retorno) +
                           "&scope=" + Uri.EscapeDataString(Escopo + " email") + "&code_challenge=" + desafio + "&code_challenge_method=S256&state=" + estado;
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                var volta = await RetornoGoogle.Esperar(ouvinte, estado, RetornoGoogle.Pagina("&#10004; Clara M&iacute;dias ligado &agrave; nuvem da par&oacute;quia.", "Pode fechar esta aba e voltar ao programa."), cancelar.Token);
+                var volta = await RetornoGoogle.Esperar(ouvinte, estado, RetornoGoogle.Pagina(Program.ContaPrincipal ? "&#10004; Clara M&iacute;dias ligado &agrave; nuvem da par&oacute;quia." : "&#10004; Clara M&iacute;dias ligado ao Google Drive desta conta.", "Pode fechar esta aba e voltar ao programa."), cancelar.Token);
                 if (volta == null) throw new ErroUsuario(RetornoGoogle.AvisoTempo);
                 if (volta.Codigo == null) throw new ErroUsuario("o Google recusou: " + volta.Erro);
                 var r = await http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(new Dictionary<string, string>
@@ -124,6 +131,18 @@ namespace ClaraMidias
                 Registro.Info("nuvem da paróquia ligada" + (conta != "" ? " (" + conta + ")" : ""));
             }
             finally { ouvinte.Stop(); Interlocked.CompareExchange(ref pendente, null, cancelar); }
+        }
+
+        // (30/12/2026) token do Drive SÓ com o acesso desta conta (drive.dat da pasta dela) — nunca o da Secretaria/MiguelAngelus.
+        // Usado pela vitrine das contas que não são a principal.
+        public static async Task<string> Token()
+        {
+            var cr = Credencial() ?? throw new ErroUsuario("esta conta ainda não está ligada a um Google Drive (🔌 Conexões › 📱 Nas redes do site)");
+            var r = await http.PostAsync("https://oauth2.googleapis.com/token", new FormUrlEncodedContent(new Dictionary<string, string>
+            { ["client_id"] = cr.cliente, ["client_secret"] = cr.segredo, ["refresh_token"] = cr.refresh, ["grant_type"] = "refresh_token" }));
+            var t = await r.Content.ReadAsStringAsync();
+            if (!r.IsSuccessStatusCode) throw new ErroUsuario(t.Contains("invalid_grant") ? "o acesso desta conta ao Google Drive venceu: ligue de novo (🔌 Conexões › 📱 Nas redes do site)" : "Google: o acesso ao Drive não foi renovado");
+            return (string)JsonNode.Parse(t)["access_token"];
         }
 
         public static void Desconectar()

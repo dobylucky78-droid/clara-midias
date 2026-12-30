@@ -154,6 +154,7 @@ namespace ClaraMidias
             modo = Modo.Atual,   // (1.0.0) master | cliente | "" (ainda não escolhido)
             nuvem = new { fonte = Program.Demo ? null : Agenda.FonteDisponivel, propria = NuvemPropria.Conectado, conta = NuvemPropria.Conta, temCliente = NuvemPropria.TemCliente },
             pacote = Pacote.Estado(),
+            vitrine = Vitrine.Info(),   // (30/12/2026) 📱 a lista das redes para o site (Clara Press)
             simular = Publicador.Simular,
             coletando,
             yt = new
@@ -219,6 +220,8 @@ namespace ClaraMidias
                     }
                 case "nuvemConectar": await NuvemPropria.Conectar(); Activate(); return Estado();
                 case "nuvemDesconectar": NuvemPropria.Desconectar(); return Estado();
+                // (30/12/2026) 📱 manda a lista das redes para o Drive desta conta agora (o código da vitrine aparece na primeira vez)
+                case "vitrineMandar": await Vitrine.Atualizar(true); return Estado();
                 case "estado": return Estado();
                 case "dados": return Dados.Yt;
                 case "dadosMeta": return new { fb = Dados.Fb, ig = Dados.Ig, tt = Dados.Tt };

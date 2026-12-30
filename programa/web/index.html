@@ -420,7 +420,27 @@
           (sem comentários nem nomes de pessoas) para a nuvem da paróquia, na pasta <i>MiguelAngelus/Midias</i>. Os computadores da Pascom instalados como
           <b>Cliente</b> leem de lá: veem o Painel, a Inteligência e os Relatórios sem precisar se ligar às redes.</p>
         <div class="botoes"><button type="button" id="pkEnviar">Mandar agora</button> <button type="button" id="pkVirarCliente">Trocar este computador para Cliente…</button></div>
-      </div>    </div>
+      </div>
+      <!-- (30/12/2026) 📱 vitrine das contas que não são a principal: o Drive DESTA conta, para o site do Clara Press -->
+      <div class="cartao" id="vtCartao" hidden>
+        <h2>📱 Nas redes do site (Clara Press)</h2>
+        <p id="vtStatus" class="status"></p>
+        <p class="cinza">Para o site desta conta mostrar as postagens das redes, o Clara Mídias grava a lista no <b>Google Drive da conta Google
+          desta conta</b> (pasta <i>Clara Mídias</i>; nunca na nuvem da paróquia) e atualiza sozinho depois de cada coleta. O arquivo fica aberto para leitura
+          a quem tiver o código: vai só o que qualquer pessoa já vê nas redes (título, data, link e capa), sem números, comentários nem nomes.</p>
+        <p class="cinza" id="vtExplica"></p>
+        <div id="vtCodigoCaixa" hidden>
+          <p><b>Código da vitrine:</b> <code id="vtCodigo"></code> <button type="button" id="vtCopiar">📋 Copiar o código</button></p>
+          <p class="cinza">No Clara Press, abra o site desta conta, vá em <b>⚙ Dados do site</b> e cole o código em <b>📱 Nas redes</b>.</p>
+        </div>
+        <div class="botoes">
+          <button type="button" id="vtConectar" class="pri">Ligar ao Google Drive desta conta</button>
+          <button type="button" id="vtArquivo">📂 Arquivo JSON do Google Cloud…</button>
+          <button type="button" id="vtMandar" hidden>⬆ Mandar agora</button>
+          <button type="button" id="vtDesligar" class="perigo" hidden>Desligar o Drive</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ============ NUVEM (modo Cliente) ============ -->
